@@ -80,13 +80,6 @@ return function()
         BackgroundColor3 = colors.Border, BackgroundTransparency = 0.4, BorderSizePixel = 0}, window)
     create("UIListLayout", {Padding = UDim.new(0, 7), SortOrder = Enum.SortOrder.LayoutOrder}, nav)
     local body = create("Frame", {Position = UDim2.fromOffset(156, 72), Size = UDim2.new(1, -174, 1, -90), BackgroundTransparency = 1}, window)
-    local notice = text(body, "", 11, true)
-    notice.Position, notice.Size, notice.TextWrapped = UDim2.new(0, 0, 1, -34), UDim2.new(1, 0, 0, 34), true
-    function ui:Notify(message, success)
-        if not self.Alive then return end
-        notice.Text = tostring(message)
-        notice.TextColor3 = success == false and colors.Danger or colors.Muted
-    end
     function ui:SetVisible(visible)
         self.Visible = visible
         window.Visible = visible
@@ -127,7 +120,7 @@ return function()
         animate(pages[name], {Position = UDim2.fromOffset(0, 0)})
     end
     function ui:Page(name)
-        local page = create("ScrollingFrame", {Size = UDim2.new(1, 0, 1, -40), BackgroundTransparency = 1,
+        local page = create("ScrollingFrame", {Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1,
             BorderSizePixel = 0, ScrollBarThickness = 2, ScrollBarImageColor3 = colors.Border,
             CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, Visible = false}, body)
         create("UIPadding", {PaddingRight = UDim.new(0, 8), PaddingBottom = UDim.new(0, 4)}, page)
@@ -273,8 +266,8 @@ return function()
         end
         connect(control.Activated, function()
             if not expanded then
-                local success, reason = pcall(function() dropdown:Refresh() end)
-                if not success then ui:Notify(reason, false); return end
+                local success = pcall(function() dropdown:Refresh() end)
+                if not success then return end
             end
             expanded = not expanded
             resize()
@@ -296,4 +289,4 @@ return function()
     end
     animate(window, {GroupTransparency = 0})
     return ui
-end, "2026.12.12.4"
+end, "2026.12.12.5"
