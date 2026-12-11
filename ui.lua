@@ -2,15 +2,15 @@ local Players = game:GetService("Players")
 local Input = game:GetService("UserInputService")
 local TweenService = game:GetService("TweenService")
 
-return function(options)
+return function()
     local ui = {Connections = {}, Controls = {}, Alive = true, Visible = true}
     local colors = {
-        Background = Color3.fromRGB(21, 23, 27), Surface = Color3.fromRGB(29, 32, 37),
-        Hover = Color3.fromRGB(36, 40, 46), Border = Color3.fromRGB(49, 54, 61),
+        Background = Color3.fromRGB(19, 21, 25), Surface = Color3.fromRGB(27, 30, 35),
+        Hover = Color3.fromRGB(35, 40, 46), Border = Color3.fromRGB(44, 49, 57),
         Text = Color3.fromRGB(228, 231, 234), Muted = Color3.fromRGB(139, 148, 158),
         Accent = Color3.fromRGB(141, 183, 166), Danger = Color3.fromRGB(215, 143, 143),
     }
-    local tweens, pages, tabs = {}, {}, {}
+    local tweens, pages, tabs, indicators = {}, {}, {}, {}
     local activePage, dragInput, dragStart, windowStart
     local function create(className, properties, parent)
         local instance = Instance.new(className)
@@ -50,7 +50,7 @@ return function(options)
         DisplayOrder = 80, ZIndexBehavior = Enum.ZIndexBehavior.Sibling}, Players.LocalPlayer:WaitForChild("PlayerGui"))
     local window = create("CanvasGroup", {Size = UDim2.fromOffset(600, 540), Position = UDim2.fromOffset(36, 100),
         BackgroundColor3 = colors.Background, BorderSizePixel = 0, GroupTransparency = 1}, ui.Root)
-    corner(window, 10)
+    corner(window, 12)
     create("UIStroke", {Color = colors.Border, Thickness = 1}, window)
     local scale = create("UIScale", {Scale = 1}, window)
     local function fit()
@@ -68,13 +68,16 @@ return function(options)
     connect(workspace:GetPropertyChangedSignal("CurrentCamera"), watchCamera)
     watchCamera()
     local header = create("Frame", {Size = UDim2.new(1, 0, 0, 62), BackgroundTransparency = 1, Active = true}, window)
-    local title = text(header, "fruty / private", 18)
-    title.Position, title.Size = UDim2.fromOffset(22, 10), UDim2.fromOffset(300, 25)
-    local subtitle = text(header, "RightShift  ·  показать / скрыть", 11, true)
-    subtitle.Position, subtitle.Size = UDim2.fromOffset(23, 36), UDim2.fromOffset(330, 18)
+    local title = text(header, "Fruty Private", 19)
+    title.Font = Enum.Font.GothamBold
+    title.Position, title.Size = UDim2.fromOffset(22, 19), UDim2.fromOffset(300, 25)
+    create("Frame", {Position = UDim2.fromOffset(18, 61), Size = UDim2.new(1, -36, 0, 1),
+        BackgroundColor3 = colors.Border, BorderSizePixel = 0}, window)
     local hide = button(header, "−")
     hide.Position, hide.Size = UDim2.new(1, -49, 0, 18), UDim2.fromOffset(28, 28)
     local nav = create("Frame", {Position = UDim2.fromOffset(14, 72), Size = UDim2.new(0, 126, 1, -88), BackgroundTransparency = 1}, window)
+    create("Frame", {Position = UDim2.fromOffset(145, 80), Size = UDim2.new(0, 1, 1, -102),
+        BackgroundColor3 = colors.Border, BackgroundTransparency = 0.4, BorderSizePixel = 0}, window)
     create("UIListLayout", {Padding = UDim.new(0, 7), SortOrder = Enum.SortOrder.LayoutOrder}, nav)
     local body = create("Frame", {Position = UDim2.fromOffset(156, 72), Size = UDim2.new(1, -174, 1, -90), BackgroundTransparency = 1}, window)
     local notice = text(body, "", 11, true)
@@ -118,7 +121,10 @@ return function(options)
         for pageName, page in pairs(pages) do
             page.Visible = pageName == name
             tabs[pageName].TextColor3 = pageName == name and colors.Accent or colors.Muted
+            indicators[pageName].Visible = pageName == name
         end
+        pages[name].Position = UDim2.fromOffset(6, 0)
+        animate(pages[name], {Position = UDim2.fromOffset(0, 0)})
     end
     function ui:Page(name)
         local page = create("ScrollingFrame", {Size = UDim2.new(1, 0, 1, -40), BackgroundTransparency = 1,
@@ -129,6 +135,8 @@ return function(options)
         local tab = button(nav, name)
         tab.Size = UDim2.new(1, 0, 0, 35)
         tab.LayoutOrder = #nav:GetChildren()
+        indicators[name] = create("Frame", {Size = UDim2.fromOffset(2, 16), Position = UDim2.new(0, 0, 0.5, -8),
+            BackgroundColor3 = colors.Accent, BorderSizePixel = 0, Visible = false}, tab)
         pages[name], tabs[name] = page, tab
         connect(tab.Activated, function() selectPage(name) end)
         if not activePage then selectPage(name) end
@@ -137,7 +145,8 @@ return function(options)
     local function row(page, caption)
         local frame = create("Frame", {Size = UDim2.new(1, 0, 0, 43), BackgroundColor3 = colors.Surface, BorderSizePixel = 0,
             LayoutOrder = #page:GetChildren()}, page)
-        corner(frame)
+        corner(frame, 8)
+        create("UIStroke", {Color = colors.Border, Transparency = 0.65, Thickness = 1}, frame)
         local label = text(frame, caption)
         label.Position, label.Size = UDim2.fromOffset(12, 0), UDim2.new(1, -148, 1, 0)
         return frame
@@ -155,6 +164,7 @@ return function(options)
         corner(dot, 7)
         local function refresh()
             local enabled = read()
+            animate(track, {BackgroundColor3 = enabled and Color3.fromRGB(49, 70, 63) or colors.Background})
             animate(dot, {Position = UDim2.fromOffset(enabled and 17 or 3, 3), BackgroundColor3 = enabled and colors.Accent or colors.Muted})
         end
         connect(track.Activated, function() write(not read()); refresh() end)
@@ -198,6 +208,74 @@ return function(options)
             Font = Enum.Font.GothamMedium, LayoutOrder = #page:GetChildren()}, page)
         corner(entry)
         return entry
+    end
+    function ui:Dropdown(page, placeholder, readItems, changed)
+        local dropdown = {Value = nil}
+        local frame = create("Frame", {Size = UDim2.new(1, 0, 0, 38), BackgroundTransparency = 1,
+            ClipsDescendants = true, LayoutOrder = #page:GetChildren()}, page)
+        local control = button(frame, "")
+        control.Size = UDim2.new(1, 0, 0, 38)
+        local caption = text(control, placeholder, 12, true)
+        caption.Position, caption.Size = UDim2.fromOffset(12, 0), UDim2.new(1, -42, 1, 0)
+        local arrow = text(control, "+", 16, true)
+        arrow.Position, arrow.Size = UDim2.new(1, -28, 0, 0), UDim2.fromOffset(20, 38)
+        local list = create("ScrollingFrame", {Position = UDim2.fromOffset(0, 44), Size = UDim2.new(1, 0, 0, 160),
+            BackgroundColor3 = colors.Background, BorderSizePixel = 0, ScrollBarThickness = 2,
+            ScrollBarImageColor3 = colors.Border, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y}, frame)
+        corner(list)
+        create("UIListLayout", {Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder}, list)
+        local expanded, itemCount = false, 0
+        local function resize()
+            arrow.Text = expanded and "−" or "+"
+            animate(frame, {Size = UDim2.new(1, 0, 0, expanded and 44 + math.min(math.max(itemCount, 1) * 32, 160) or 38)})
+        end
+        function dropdown:Refresh(preferred)
+            local items = readItems()
+            for _, child in ipairs(list:GetChildren()) do
+                if child:IsA("GuiObject") then
+                    if tweens[child] then tweens[child]:Cancel(); tweens[child] = nil end
+                    child:Destroy()
+                end
+            end
+            itemCount = #items
+            local selected = preferred or self.Value
+            local found = false
+            for _, name in ipairs(items) do if name == selected then found = true; break end end
+            self.Value = found and selected or items[1]
+            caption.Text = self.Value or placeholder
+            caption.TextColor3 = self.Value and colors.Text or colors.Muted
+            for index, name in ipairs(items) do
+                local item = create("TextButton", {Size = UDim2.new(1, -5, 0, 28), BackgroundColor3 = colors.Surface,
+                    BorderSizePixel = 0, AutoButtonColor = true, Text = name, TextSize = 12, Font = Enum.Font.GothamMedium,
+                    TextColor3 = name == self.Value and colors.Accent or colors.Text, LayoutOrder = index}, list)
+                corner(item, 5)
+                item.Activated:Connect(function()
+                    self.Value = name
+                    caption.Text, caption.TextColor3 = name, colors.Text
+                    for _, sibling in ipairs(list:GetChildren()) do
+                        if sibling:IsA("TextButton") then sibling.TextColor3 = sibling == item and colors.Accent or colors.Text end
+                    end
+                    expanded = false
+                    resize()
+                    if changed then changed(name) end
+                end)
+            end
+            if #items == 0 then
+                local empty = text(list, "Нет сохранённых конфигов", 12, true)
+                empty.Size = UDim2.new(1, 0, 0, 28)
+            end
+            resize()
+            if changed then changed(self.Value) end
+        end
+        connect(control.Activated, function()
+            if not expanded then
+                local success, reason = pcall(function() dropdown:Refresh() end)
+                if not success then ui:Notify(reason, false); return end
+            end
+            expanded = not expanded
+            resize()
+        end)
+        return dropdown
     end
     function ui:Refresh()
         for _, refresh in ipairs(self.Controls) do refresh() end
