@@ -217,7 +217,7 @@ return function()
         control.Size = UDim2.new(1, 0, 0, 38)
         local caption = text(control, placeholder, 12, true)
         caption.Position, caption.Size = UDim2.fromOffset(12, 0), UDim2.new(1, -42, 1, 0)
-        local arrow = text(control, "+", 16, true)
+        local arrow = text(control, "▾", 16, true)
         arrow.Position, arrow.Size = UDim2.new(1, -28, 0, 0), UDim2.fromOffset(20, 38)
         local list = create("ScrollingFrame", {Position = UDim2.fromOffset(0, 44), Size = UDim2.new(1, 0, 0, 160),
             BackgroundColor3 = colors.Background, BorderSizePixel = 0, ScrollBarThickness = 2,
@@ -226,7 +226,7 @@ return function()
         create("UIListLayout", {Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder}, list)
         local expanded, itemCount = false, 0
         local function resize()
-            arrow.Text = expanded and "−" or "+"
+            arrow.Text = expanded and "▴" or "▾"
             animate(frame, {Size = UDim2.new(1, 0, 0, expanded and 44 + math.min(math.max(itemCount, 1) * 32, 160) or 38)})
         end
         function dropdown:Refresh(preferred)
@@ -292,4 +292,4 @@ return function()
     end
     animate(window, {GroupTransparency = 0})
     return ui
-end
+end, "2026.12.12.3"
