@@ -217,8 +217,12 @@ return function()
         control.Size = UDim2.new(1, 0, 0, 38)
         local caption = text(control, placeholder, 12, true)
         caption.Position, caption.Size = UDim2.fromOffset(12, 0), UDim2.new(1, -42, 1, 0)
-        local arrow = text(control, "▾", 16, true)
-        arrow.Position, arrow.Size = UDim2.new(1, -28, 0, 0), UDim2.fromOffset(20, 38)
+        local arrow = create("Frame", {BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5),
+            Position = UDim2.new(1, -20, 0.5, 0), Size = UDim2.fromOffset(12, 12)}, control)
+        for index, rotation in ipairs({45, -45}) do
+            create("Frame", {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(index == 1 and 3 or 8, 6),
+                Size = UDim2.fromOffset(7, 2), Rotation = rotation, BorderSizePixel = 0, BackgroundColor3 = colors.Muted}, arrow)
+        end
         local list = create("ScrollingFrame", {Position = UDim2.fromOffset(0, 44), Size = UDim2.new(1, 0, 0, 160),
             BackgroundColor3 = colors.Background, BorderSizePixel = 0, ScrollBarThickness = 2,
             ScrollBarImageColor3 = colors.Border, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y}, frame)
@@ -226,7 +230,7 @@ return function()
         create("UIListLayout", {Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder}, list)
         local expanded, itemCount = false, 0
         local function resize()
-            arrow.Text = expanded and "▴" or "▾"
+            animate(arrow, {Rotation = expanded and 180 or 0})
             animate(frame, {Size = UDim2.new(1, 0, 0, expanded and 44 + math.min(math.max(itemCount, 1) * 32, 160) or 38)})
         end
         function dropdown:Refresh(preferred)
@@ -292,4 +296,4 @@ return function()
     end
     animate(window, {GroupTransparency = 0})
     return ui
-end, "2026.12.12.3"
+end, "2026.12.12.4"
