@@ -150,7 +150,10 @@ return function()
     end
     function ui:Toggle(page, caption, read, write, adjacent)
         local frame = row(page, caption)
+        local hitbox = create("TextButton", {Size = UDim2.new(1, adjacent and -136 or -54, 1, 0),
+            BackgroundTransparency = 1, Text = "", AutoButtonColor = false, ZIndex = 2}, frame)
         local track = button(frame, "")
+        track.ZIndex = 2
         track.Size, track.Position = UDim2.fromOffset(34, 20), UDim2.new(1, -46, 0.5, -10)
         corner(track, 10)
         local dot = create("Frame", {Size = UDim2.fromOffset(14, 14), BorderSizePixel = 0, BackgroundColor3 = colors.Text}, track)
@@ -161,6 +164,7 @@ return function()
             animate(dot, {Position = UDim2.fromOffset(enabled and 17 or 3, 3), BackgroundColor3 = enabled and colors.Accent or colors.Muted})
         end
         connect(track.Activated, function() write(not read()); refresh() end)
+        connect(hitbox.Activated, function() write(not read()); refresh() end)
         register(refresh)
         if adjacent then
             local mode = button(frame, "")
