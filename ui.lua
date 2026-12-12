@@ -37,13 +37,15 @@ return function()
             Font = Enum.Font.GothamMedium, TextColor3 = muted and colors.Muted or colors.Text,
             TextXAlignment = Enum.TextXAlignment.Left, Size = UDim2.new(1, 0, 1, 0)}, parent)
     end
-    local function button(parent, caption)
+    local function button(parent, caption, stateful)
         local control = create("TextButton", {BackgroundColor3 = colors.Surface, BorderSizePixel = 0,
             Text = caption, TextSize = 12, Font = Enum.Font.GothamMedium, TextColor3 = colors.Text,
             AutoButtonColor = false}, parent)
         corner(control)
-        connect(control.MouseEnter, function() animate(control, {BackgroundColor3 = colors.Hover}) end)
-        connect(control.MouseLeave, function() animate(control, {BackgroundColor3 = colors.Surface}) end)
+        if not stateful then
+            connect(control.MouseEnter, function() animate(control, {BackgroundColor3 = colors.Hover}) end)
+            connect(control.MouseLeave, function() animate(control, {BackgroundColor3 = colors.Surface}) end)
+        end
         return control
     end
     ui.Root = create("ScreenGui", {Name = "FrutyPrivate", IgnoreGuiInset = true, ResetOnSpawn = false,
@@ -84,6 +86,11 @@ return function()
         self.Visible = visible
         window.Visible = visible
         if visible then window.GroupTransparency = 0.2; animate(window, {GroupTransparency = 0}) end
+    end
+    function ui:IsPointerOver()
+        if not self.Visible then return false end
+        local pointer, position, size = Input:GetMouseLocation(), window.AbsolutePosition, window.AbsoluteSize
+        return pointer.X >= position.X and pointer.Y >= position.Y and pointer.X <= position.X + size.X and pointer.Y <= position.Y + size.Y
     end
     connect(hide.Activated, function() ui:SetVisible(false) end)
     connect(Input.InputBegan, function(event)
@@ -152,7 +159,7 @@ return function()
         local frame = row(page, caption)
         local hitbox = create("TextButton", {Size = UDim2.new(1, adjacent and -136 or -54, 1, 0),
             BackgroundTransparency = 1, Text = "", AutoButtonColor = false, ZIndex = 2}, frame)
-        local track = button(frame, "")
+        local track = button(frame, "", true)
         track.ZIndex = 2
         track.Size, track.Position = UDim2.fromOffset(34, 20), UDim2.new(1, -46, 0.5, -10)
         corner(track, 10)
@@ -165,6 +172,8 @@ return function()
         end
         connect(track.Activated, function() write(not read()); refresh() end)
         connect(hitbox.Activated, function() write(not read()); refresh() end)
+        connect(track.MouseEnter, refresh)
+        connect(track.MouseLeave, refresh)
         register(refresh)
         if adjacent then
             local mode = button(frame, "")
