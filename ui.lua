@@ -114,6 +114,7 @@ return function()
                 elseif shape:IsA("ImageLabel") then shape.ImageColor3 = tint end
             end
         end
+        self:Refresh()
         return true
     end
     function ui:GetTheme() return self.Theme end
@@ -123,6 +124,7 @@ return function()
         for _, entry in ipairs(themeBindings) do
             if entry.Role == "Accent" and entry.Instance.Parent then entry.Instance[entry.Property] = color end
         end
+        self:Refresh()
         return true
     end
     function ui:GetAccentColor() return colors.Accent end
