@@ -10,7 +10,7 @@ return function()
         Text = Color3.fromRGB(228, 231, 234), Muted = Color3.fromRGB(139, 148, 158),
         Accent = Color3.fromRGB(141, 183, 166), Danger = Color3.fromRGB(215, 143, 143),
     }
-    local tweens, pages, tabs, indicators = {}, {}, {}, {}
+    local tweens, pages, tabs, indicators, icons = {}, {}, {}, {}, {}
     local activePage, dragInput, dragStart, windowStart
     local function create(className, properties, parent)
         local instance = Instance.new(className)
@@ -82,6 +82,52 @@ return function()
         BackgroundColor3 = colors.Border, BackgroundTransparency = 0.4, BorderSizePixel = 0}, window)
     create("UIListLayout", {Padding = UDim.new(0, 7), SortOrder = Enum.SortOrder.LayoutOrder}, nav)
     local body = create("Frame", {Position = UDim2.fromOffset(156, 72), Size = UDim2.new(1, -174, 1, -90), BackgroundTransparency = 1}, window)
+    local notices = create("Frame", {AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -20, 1, -20),
+        Size = UDim2.new(1, -40, 0, 252), BackgroundTransparency = 1}, ui.Root)
+    create("UISizeConstraint", {MaxSize = Vector2.new(320, 252)}, notices)
+    create("UIListLayout", {Padding = UDim.new(0, 8), VerticalAlignment = Enum.VerticalAlignment.Bottom,
+        SortOrder = Enum.SortOrder.LayoutOrder}, notices)
+    local noticeItems, noticeOrder = {}, 0
+    local function removeNotice(card)
+        for index, item in ipairs(noticeItems) do
+            if item == card then table.remove(noticeItems, index); break end
+        end
+        if tweens[card] then tweens[card]:Cancel(); tweens[card] = nil end
+        for _, child in ipairs(card:GetDescendants()) do
+            if tweens[child] then tweens[child]:Cancel(); tweens[child] = nil end
+        end
+        card:Destroy()
+    end
+    function ui:Notify(titleText, message, failed)
+        if not self.Alive then return end
+        while #noticeItems >= 3 do removeNotice(noticeItems[1]) end
+        noticeOrder = noticeOrder + 1
+        local card = create("CanvasGroup", {Size = UDim2.new(1, 0, 0, 76), BackgroundColor3 = colors.Surface,
+            BorderSizePixel = 0, GroupTransparency = 1, LayoutOrder = noticeOrder}, notices)
+        corner(card, 9)
+        local accent = failed and colors.Danger or colors.Accent
+        create("Frame", {Size = UDim2.new(0, 3, 1, -20), Position = UDim2.fromOffset(0, 10),
+            BorderSizePixel = 0, BackgroundColor3 = accent}, card)
+        local heading = text(card, titleText, 13)
+        heading.Position, heading.Size = UDim2.fromOffset(14, 10), UDim2.new(1, -48, 0, 18)
+        heading.TextColor3 = accent
+        local description = text(card, message, 12, true)
+        description.Position, description.Size = UDim2.fromOffset(14, 31), UDim2.new(1, -28, 0, 36)
+        description.TextWrapped = true
+        description.TextYAlignment = Enum.TextYAlignment.Top
+        local close = button(card, "×")
+        close.Position, close.Size = UDim2.new(1, -30, 0, 5), UDim2.fromOffset(24, 24)
+        close.Activated:Connect(function() removeNotice(card) end)
+        noticeItems[#noticeItems + 1] = card
+        animate(card, {GroupTransparency = 0})
+        task.delay(failed and 6 or 4, function()
+            if not self.Alive or not card.Parent then return end
+            animate(card, {GroupTransparency = 1})
+            task.delay(0.2, function()
+                if self.Alive and card.Parent then removeNotice(card) end
+            end)
+        end)
+    end
     function ui:SetVisible(visible)
         self.Visible = visible
         window.Visible = visible
@@ -121,23 +167,58 @@ return function()
         for pageName, page in pairs(pages) do
             page.Visible = pageName == name
             tabs[pageName].TextColor3 = pageName == name and colors.Accent or colors.Muted
+            for _, shape in ipairs(icons[pageName]:GetDescendants()) do
+                if shape:IsA("UIStroke") then shape.Color = pageName == name and colors.Accent or colors.Muted
+                elseif shape:IsA("Frame") and shape.BackgroundTransparency == 0 then shape.BackgroundColor3 = pageName == name and colors.Accent or colors.Muted
+                elseif shape:IsA("ImageLabel") then shape.ImageColor3 = pageName == name and colors.Accent or colors.Muted end
+            end
             indicators[pageName].Visible = pageName == name
         end
         pages[name].Position = UDim2.fromOffset(6, 0)
         animate(pages[name], {Position = UDim2.fromOffset(0, 0)})
     end
-    function ui:Page(name)
+    function ui:Page(name, customIcon)
         local page = create("ScrollingFrame", {Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1,
             BorderSizePixel = 0, ScrollBarThickness = 2, ScrollBarImageColor3 = colors.Border,
             CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, Visible = false}, body)
         create("UIPadding", {PaddingRight = UDim.new(0, 8), PaddingBottom = UDim.new(0, 4)}, page)
         create("UIListLayout", {Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder}, page)
-        local tab = button(nav, name)
+        local tab = button(nav, "")
         tab.Size = UDim2.new(1, 0, 0, 35)
         tab.LayoutOrder = #nav:GetChildren()
+        local caption = text(tab, name, 12, true)
+        caption.Position, caption.Size = UDim2.fromOffset(36, 0), UDim2.new(1, -40, 1, 0)
+        local icon = create("Frame", {BackgroundTransparency = 1, Position = UDim2.fromOffset(11, 8), Size = UDim2.fromOffset(18, 18)}, tab)
+        icons[name] = icon
+        local function line(x, y, width, rotation)
+            create("Frame", {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(x, y),
+                Size = UDim2.fromOffset(width, 2), Rotation = rotation or 0, BorderSizePixel = 0, BackgroundColor3 = colors.Muted}, icon)
+        end
+        local function outline(x, y, width, height, radius)
+            local shape = create("Frame", {Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(width, height), BackgroundTransparency = 1}, icon)
+            corner(shape, radius or 2)
+            create("UIStroke", {Color = colors.Muted, Thickness = 1.5}, shape)
+        end
+        if customIcon then
+            create("ImageLabel", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Image = customIcon, ImageColor3 = colors.Muted}, icon)
+        elseif name == "Aim" then
+            outline(3, 3, 12, 12, 8)
+            line(9, 2, 5, 90); line(9, 16, 5, 90); line(2, 9, 5); line(16, 9, 5)
+        elseif name == "Weapons" then
+            outline(2, 4, 14, 5); line(7, 12, 8, 90); line(13, 11, 4, 90)
+        elseif name == "Visuals" then
+            outline(1, 4, 16, 10, 7); outline(7, 7, 4, 4, 4)
+        elseif name == "World" then
+            outline(1, 1, 16, 16, 9); outline(6, 1, 6, 16, 6); line(9, 9, 16)
+        elseif name == "Misc" then
+            line(4, 9, 16, 90); line(9, 9, 16, 90); line(14, 9, 16, 90)
+            outline(2, 4, 4, 4); outline(7, 10, 4, 4); outline(12, 6, 4, 4)
+        else
+            outline(3, 1, 12, 16); line(9, 6, 6); line(9, 10, 6); line(8, 14, 4)
+        end
         indicators[name] = create("Frame", {Size = UDim2.fromOffset(2, 16), Position = UDim2.new(0, 0, 0.5, -8),
             BackgroundColor3 = colors.Accent, BorderSizePixel = 0, Visible = false}, tab)
-        pages[name], tabs[name] = page, tab
+        pages[name], tabs[name] = page, caption
         connect(tab.Activated, function() selectPage(name) end)
         if not activePage then selectPage(name) end
         return page
