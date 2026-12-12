@@ -171,34 +171,29 @@ return function()
     local profile = create("Frame", {Position = UDim2.new(0, 14, 1, -64), Size = UDim2.new(0, 126, 0, 52),
         BackgroundTransparency = 1}, window)
     local avatar = create("ImageLabel", {Position = UDim2.fromOffset(2, 4), Size = UDim2.fromOffset(38, 38),
-        BackgroundColor3 = colors.Surface, BorderSizePixel = 0,
-        Image = "rbxthumb://type=AvatarHeadShot&id=" .. tostring(player.UserId) .. "&w=150&h=150"}, profile)
+        BackgroundColor3 = colors.Surface, BorderSizePixel = 0, ImageColor3 = Color3.new(1, 1, 1),
+        Image = "https://www.roblox.com/headshot-thumbnail/image?userId=" .. tostring(player.UserId) .. "&width=420&height=420&format=png"}, profile)
     corner(avatar, 19)
     create("UIStroke", {Color = colors.Border, Thickness = 1}, avatar)
-    local avatarFallback = text(avatar, string.upper(string.sub(player.DisplayName, 1, 2)), 13)
-    avatarFallback.TextXAlignment = Enum.TextXAlignment.Center
-    local function refreshAvatar()
-        if ui.Alive and avatar.Parent then avatarFallback.Visible = not avatar.IsLoaded end
-    end
-    connect(avatar:GetPropertyChangedSignal("IsLoaded"), refreshAvatar)
-    refreshAvatar()
     local playerName = text(profile, player.Name, 12)
     playerName.Position, playerName.Size = UDim2.fromOffset(47, 2), UDim2.new(1, -49, 0, 18)
     playerName.TextTruncate = Enum.TextTruncate.AtEnd
     local licence = text(profile, "Licence: Test", 10, true)
     licence.Position, licence.Size = UDim2.fromOffset(47, 23), UDim2.new(1, -49, 0, 16)
     task.spawn(function()
+        task.spawn(function() pcall(function() ContentProvider:PreloadAsync({avatar}) end) end)
+        for _ = 1, 20 do
+            if not ui.Alive or not avatar.Parent or avatar.IsLoaded then return end
+            task.wait(0.25)
+        end
         for attempt = 1, 12 do
-            if not ui.Alive or not avatar.Parent then return end
+            if not ui.Alive or not avatar.Parent or avatar.IsLoaded then return end
             local success, image, ready = pcall(Players.GetUserThumbnailAsync, Players, player.UserId,
                 Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size150x150)
             if not ui.Alive or not avatar.Parent then return end
             if success and ready and type(image) == "string" and image ~= "" then
                 avatar.Image = image
-                pcall(function() ContentProvider:PreloadAsync({avatar}) end)
-                if not ui.Alive or not avatar.Parent then return end
-                refreshAvatar()
-                if avatar.IsLoaded then return end
+                task.spawn(function() pcall(function() ContentProvider:PreloadAsync({avatar}) end) end)
             end
             task.wait(math.min(attempt * 0.5, 3))
         end
@@ -641,4 +636,4 @@ return function()
     end
     ui:SetTheme(ui.Theme)
     return ui
-end, "2026.12.12.8"
+end, "2026.12.12.9"
