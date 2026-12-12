@@ -3,11 +3,6 @@ return function()
     local Input = game:GetService("UserInputService")
     local TweenService = game:GetService("TweenService")
     local player = Players.LocalPlayer
-    local thumbnail = ""
-    pcall(function()
-        local image = Players:GetUserThumbnailAsync(player.UserId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size100x100)
-        if type(image) == "string" then thumbnail = image end
-    end)
     local ui = {Connections = {}, Controls = {}, Alive = true, Visible = true}
     local colors = {
         Background = Color3.fromRGB(19, 21, 25), Surface = Color3.fromRGB(27, 30, 35),
@@ -15,12 +10,30 @@ return function()
         Text = Color3.fromRGB(228, 231, 234), Muted = Color3.fromRGB(139, 148, 158),
         Accent = Color3.fromRGB(141, 183, 166), Danger = Color3.fromRGB(215, 143, 143),
     }
-    local tweens, pages, tabs, indicators, icons = {}, {}, {}, {}, {}
+    local tweens, pages, tabs, indicators, icons, themeBindings = {}, {}, {}, {}, {}, {}
     local activePage, dragInput, dragStart, windowStart
+    local bindTheme
     local function create(className, properties, parent)
         local instance = Instance.new(className)
-        for property, value in pairs(properties) do instance[property] = value end
+        for property, value in pairs(properties) do
+            instance[property] = value
+            if bindTheme and typeof(value) == "Color3" then
+                local propertyRoles = {
+                    BackgroundColor3 = {"Background", "Surface", "Hover", "Border", "Accent", "Muted", "Danger"},
+                    TextColor3 = {"Text", "Muted", "Accent", "Danger"},
+                    Color = {"Border", "Accent", "Muted", "Danger"},
+                    ImageColor3 = {"Text", "Muted", "Accent", "Danger"},
+                }
+                for _, role in ipairs(propertyRoles[property] or {}) do
+                    if colors[role] == value then bindTheme(instance, property, role); break end
+                end
+            end
+        end
         instance.Parent = parent
+        return instance
+    end
+    bindTheme = function(instance, property, role)
+        themeBindings[#themeBindings + 1] = {Instance = instance, Property = property, Role = role}
         return instance
     end
     local function connect(signal, callback)
@@ -38,15 +51,19 @@ return function()
         create("UICorner", {CornerRadius = UDim.new(0, radius or 7)}, instance)
     end
     local function text(parent, caption, size, muted)
-        return create("TextLabel", {BackgroundTransparency = 1, Text = caption, TextSize = size or 13,
+        local label = create("TextLabel", {BackgroundTransparency = 1, Text = caption, TextSize = size or 13,
             Font = Enum.Font.GothamMedium, TextColor3 = muted and colors.Muted or colors.Text,
             TextXAlignment = Enum.TextXAlignment.Left, Size = UDim2.new(1, 0, 1, 0)}, parent)
+        bindTheme(label, "TextColor3", muted and "Muted" or "Text")
+        return label
     end
     local function button(parent, caption, stateful)
         local control = create("TextButton", {BackgroundColor3 = colors.Surface, BorderSizePixel = 0,
             Text = caption, TextSize = 12, Font = Enum.Font.GothamMedium, TextColor3 = colors.Text,
             AutoButtonColor = false}, parent)
         corner(control)
+        bindTheme(control, "BackgroundColor3", "Surface")
+        bindTheme(control, "TextColor3", "Text")
         if not stateful then
             connect(control.MouseEnter, function() animate(control, {BackgroundColor3 = colors.Hover}) end)
             connect(control.MouseLeave, function() animate(control, {BackgroundColor3 = colors.Surface}) end)
@@ -58,12 +75,57 @@ return function()
     local window = create("CanvasGroup", {Size = UDim2.fromOffset(600, 540), Position = UDim2.fromOffset(36, 100),
         BackgroundColor3 = colors.Background, BorderSizePixel = 0, GroupTransparency = 1}, ui.Root)
     corner(window, 12)
-    create("UIStroke", {Color = colors.Border, Thickness = 1}, window)
+    bindTheme(window, "BackgroundColor3", "Background")
+    local windowStroke = bindTheme(create("UIStroke", {Color = colors.Border, Thickness = 1}, window), "Color", "Border")
+    local windowGradient = create("UIGradient", {Rotation = 28}, window)
     local scale = create("UIScale", {Scale = 1}, window)
     local function fit()
         local camera = workspace.CurrentCamera
         if camera then scale.Scale = math.min(1, math.max(0.3, math.min((camera.ViewportSize.X - 24) / 600, (camera.ViewportSize.Y - 24) / 540))) end
     end
+    local themes = {
+        Graphite = {Background = Color3.fromRGB(17, 20, 25), Glow = Color3.fromRGB(33, 43, 49), Surface = Color3.fromRGB(27, 31, 37),
+            Hover = Color3.fromRGB(39, 46, 53), Border = Color3.fromRGB(49, 59, 67), Text = Color3.fromRGB(232, 237, 240), Muted = Color3.fromRGB(145, 158, 165), Accent = Color3.fromRGB(123, 214, 184), Danger = Color3.fromRGB(232, 132, 143)},
+        Violet = {Background = Color3.fromRGB(21, 17, 31), Glow = Color3.fromRGB(55, 38, 77), Surface = Color3.fromRGB(34, 28, 47),
+            Hover = Color3.fromRGB(48, 39, 65), Border = Color3.fromRGB(65, 53, 84), Text = Color3.fromRGB(239, 233, 249), Muted = Color3.fromRGB(168, 156, 188), Accent = Color3.fromRGB(190, 145, 255), Danger = Color3.fromRGB(244, 130, 158)},
+        Glacier = {Background = Color3.fromRGB(14, 24, 31), Glow = Color3.fromRGB(27, 58, 68), Surface = Color3.fromRGB(23, 37, 44),
+            Hover = Color3.fromRGB(33, 54, 62), Border = Color3.fromRGB(43, 69, 77), Text = Color3.fromRGB(226, 242, 244), Muted = Color3.fromRGB(137, 169, 175), Accent = Color3.fromRGB(96, 219, 215), Danger = Color3.fromRGB(239, 132, 143)},
+        Ember = {Background = Color3.fromRGB(29, 20, 18), Glow = Color3.fromRGB(73, 42, 31), Surface = Color3.fromRGB(42, 29, 25),
+            Hover = Color3.fromRGB(58, 39, 32), Border = Color3.fromRGB(76, 51, 39), Text = Color3.fromRGB(247, 237, 228), Muted = Color3.fromRGB(183, 155, 138), Accent = Color3.fromRGB(255, 176, 108), Danger = Color3.fromRGB(239, 119, 109)},
+    }
+    ui.ThemeNames = {"Graphite", "Violet", "Glacier", "Ember"}
+    ui.Theme = "Graphite"
+    function ui:SetTheme(name)
+        local selected = themes[name]
+        if not selected then return false end
+        self.Theme = name
+        for role, value in pairs(selected) do if role ~= "Glow" then colors[role] = value end end
+        for _, entry in ipairs(themeBindings) do
+            if entry.Instance.Parent then entry.Instance[entry.Property] = selected[entry.Role] end
+        end
+        windowGradient.Color = ColorSequence.new({ColorSequenceKeypoint.new(0, selected.Glow), ColorSequenceKeypoint.new(1, selected.Background)})
+        windowStroke.Color = colors.Border
+        for pageName, icon in pairs(icons) do
+            local tint = pageName == activePage and colors.Accent or colors.Muted
+            if icon:IsA("ImageLabel") then icon.ImageColor3 = tint end
+            for _, shape in ipairs(icon:GetDescendants()) do
+                if shape:IsA("UIStroke") then shape.Color = tint
+                elseif shape:IsA("Frame") and shape.BackgroundTransparency == 0 then shape.BackgroundColor3 = tint
+                elseif shape:IsA("ImageLabel") then shape.ImageColor3 = tint end
+            end
+        end
+        return true
+    end
+    function ui:GetTheme() return self.Theme end
+    function ui:SetAccent(color)
+        if typeof(color) ~= "Color3" then return false end
+        colors.Accent = color
+        for _, entry in ipairs(themeBindings) do
+            if entry.Role == "Accent" and entry.Instance.Parent then entry.Instance[entry.Property] = color end
+        end
+        return true
+    end
+    function ui:GetAccentColor() return colors.Accent end
     fit()
     connect(workspace:GetPropertyChangedSignal("CurrentCamera"), fit)
     local cameraConnection
@@ -92,7 +154,8 @@ return function()
     local profile = create("Frame", {Position = UDim2.new(0, 14, 1, -64), Size = UDim2.new(0, 126, 0, 52),
         BackgroundTransparency = 1}, window)
     local avatar = create("ImageLabel", {Position = UDim2.fromOffset(2, 4), Size = UDim2.fromOffset(38, 38),
-        BackgroundColor3 = colors.Surface, BorderSizePixel = 0, Image = thumbnail}, profile)
+        BackgroundColor3 = colors.Surface, BorderSizePixel = 0,
+        Image = "rbxthumb://type=AvatarHeadShot&id=" .. tostring(player.UserId) .. "&w=150&h=150"}, profile)
     corner(avatar, 19)
     create("UIStroke", {Color = colors.Border, Thickness = 1}, avatar)
     local playerName = text(profile, player.DisplayName, 12)
@@ -100,6 +163,18 @@ return function()
     playerName.TextTruncate = Enum.TextTruncate.AtEnd
     local licence = text(profile, "Licence: Test", 10, true)
     licence.Position, licence.Size = UDim2.fromOffset(47, 23), UDim2.new(1, -49, 0, 16)
+    task.spawn(function()
+        for _ = 1, 8 do
+            if not ui.Alive then return end
+            local success, image, ready = pcall(Players.GetUserThumbnailAsync, Players, player.UserId,
+                Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size150x150)
+            if success and type(image) == "string" then
+                avatar.Image = image
+                if ready then return end
+            end
+            task.wait(0.5)
+        end
+    end)
     local notices = create("Frame", {AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -20, 1, -20),
         Size = UDim2.new(1, -40, 0, 252), BackgroundTransparency = 1}, ui.Root)
     create("UISizeConstraint", {MaxSize = Vector2.new(320, 252)}, notices)
@@ -157,8 +232,21 @@ return function()
         return pointer.X >= position.X and pointer.Y >= position.Y and pointer.X <= position.X + size.X and pointer.Y <= position.Y + size.Y
     end
     connect(hide.Activated, function() ui:SetVisible(false) end)
+    ui.MenuBind = Enum.KeyCode.RightShift
     connect(Input.InputBegan, function(event)
-        if event.KeyCode == Enum.KeyCode.RightShift and not Input:GetFocusedTextBox() then ui:SetVisible(not ui.Visible) end
+        if ui.CapturingBind then
+            ui.ConsumedInput = event
+            if event.KeyCode == Enum.KeyCode.Escape then
+                ui.CapturingBind = nil
+            elseif event.KeyCode ~= Enum.KeyCode.Unknown then
+                local binding = ui.CapturingBind
+                ui.CapturingBind = nil
+                binding.write(event.KeyCode)
+                ui:Refresh()
+            end
+            return
+        end
+        if event.KeyCode == ui.MenuBind and not Input:GetFocusedTextBox() then ui:SetVisible(not ui.Visible) end
     end)
     connect(header.InputBegan, function(event)
         if event.UserInputType == Enum.UserInputType.MouseButton1 or event.UserInputType == Enum.UserInputType.Touch then
@@ -228,18 +316,21 @@ return function()
             outline(3, 3, 12, 12, 8)
             line(9, 2, 5, 90); line(9, 16, 5, 90); line(2, 9, 5); line(16, 9, 5)
         elseif name == "Weapons" then
-            -- Compact side profile: barrel, slide, trigger guard and angled grip.
-            line(8, 5, 11, 0, 3); line(13, 7, 6, 0, 2)
-            line(5, 8, 8, 0, 3); line(4, 10, 3, 0, 2)
-            line(7, 13, 7, -58, 3); line(10, 11, 4, -68, 1.5)
-            line(15, 10, 2, 90, 1.5)
+            -- Minimal crossed ammunition mark.
+            line(6, 10, 13, -45, 3); line(12, 10, 13, 45, 3)
+            line(6, 4, 4, -45); line(12, 4, 4, 45)
         elseif name == "Visuals" then
-            outline(2, 4, 14, 10, 7); outline(7, 7, 4, 4, 4)
+            -- Compact portrait frame and shoulders.
+            outline(3, 1, 12, 16, 5)
+            outline(7, 4, 4, 4, 4)
+            line(9, 13, 8, 0, 1.7)
+            line(5, 13, 5, -25); line(13, 13, 5, 25)
         elseif name == "World" then
             outline(2, 2, 14, 14, 8); outline(6, 2, 6, 14, 5); line(9, 9, 14)
         elseif name == "Misc" then
-            outline(2, 2, 14, 14, 8); outline(6, 6, 6, 6, 6); line(9, 1, 3, 90); line(9, 17, 3, 90)
-            line(1, 9, 3); line(17, 9, 3)
+            outline(2, 2, 14, 14, 7)
+            line(6, 6, 2); line(12, 6, 2); line(6, 12, 2); line(12, 12, 2)
+            outline(8, 8, 2, 2, 2)
         else
             outline(3, 2, 12, 14, 3); line(9, 7, 6); line(9, 10, 6); line(8, 13, 4)
         end
@@ -249,6 +340,36 @@ return function()
         connect(tab.Activated, function() selectPage(name) end)
         if not activePage then selectPage(name) end
         return page
+    end
+    function ui:Bind(page, captionText, read, write)
+        local frame = create("Frame", {Size = UDim2.new(1, 0, 0, 43), BackgroundColor3 = colors.Surface,
+            BorderSizePixel = 0, LayoutOrder = #page:GetChildren()}, page)
+        corner(frame, 8)
+        bindTheme(frame, "BackgroundColor3", "Surface")
+        local label = text(frame, captionText, 13)
+        label.Position, label.Size = UDim2.fromOffset(12, 0), UDim2.new(1, -112, 1, 0)
+        local control = button(frame, "")
+        control.Size, control.Position = UDim2.fromOffset(90, 28), UDim2.new(1, -100, 0.5, -14)
+        local function refresh()
+            local capturing = self.CapturingBind and self.CapturingBind.write == write
+            local current = read()
+            control.Text = capturing and "Press key…" or (current and current ~= Enum.KeyCode.Unknown and current.Name or "Unbound")
+        end
+        connect(control.Activated, function() self.CapturingBind = {write = write}; refresh() end)
+        register(refresh)
+        return control
+    end
+    function ui:SetMenuBind(keyCode)
+        if typeof(keyCode) == "EnumItem" and keyCode.EnumType == Enum.KeyCode then self.MenuBind = keyCode end
+    end
+    function ui:GetMenuBind() return self.MenuBind end
+    function ui:Label(page, captionText)
+        local label = create("TextLabel", {Size = UDim2.new(1, 0, 0, 36), BackgroundTransparency = 1,
+            Text = captionText, TextWrapped = true, TextSize = 12, Font = Enum.Font.GothamMedium,
+            TextColor3 = colors.Muted, TextXAlignment = Enum.TextXAlignment.Left,
+            LayoutOrder = #page:GetChildren()}, page)
+        bindTheme(label, "TextColor3", "Muted")
+        return label
     end
     local function row(page, caption)
         local frame = create("Frame", {Size = UDim2.new(1, 0, 0, 43), BackgroundColor3 = colors.Surface, BorderSizePixel = 0,
@@ -324,7 +445,7 @@ return function()
         return entry
     end
     function ui:Dropdown(page, placeholder, readItems, changed)
-        local dropdown = {Value = nil}
+        local dropdown = {Value = nil, Expanded = false}
         local frame = create("Frame", {Size = UDim2.new(1, 0, 0, 38), BackgroundTransparency = 1,
             ClipsDescendants = true, LayoutOrder = #page:GetChildren()}, page)
         local control = button(frame, "")
@@ -347,7 +468,7 @@ return function()
             animate(arrow, {Rotation = expanded and 180 or 0})
             animate(frame, {Size = UDim2.new(1, 0, 0, expanded and 44 + math.min(math.max(itemCount, 1) * 32, 160) or 38)})
         end
-        function dropdown:Refresh(preferred)
+        function dropdown:Refresh(preferred, silent)
             local items = readItems()
             for _, child in ipairs(list:GetChildren()) do
                 if child:IsA("GuiObject") then
@@ -383,7 +504,7 @@ return function()
                 empty.Size = UDim2.new(1, 0, 0, 28)
             end
             resize()
-            if changed then changed(self.Value) end
+            if changed and not silent then changed(self.Value) end
         end
         connect(control.Activated, function()
             if not expanded then
@@ -391,8 +512,27 @@ return function()
                 if not success then return end
             end
             expanded = not expanded
+            dropdown.Expanded = expanded
             resize()
         end)
+        return dropdown
+    end
+    function ui:PlayerDropdown(page, placeholder, readItems, changed)
+        local dropdown = self:Dropdown(page, placeholder, readItems, changed)
+        local function refreshWhileOpen()
+            if self.Alive and dropdown.Expanded then dropdown:Refresh(nil, true) end
+        end
+        connect(Players.PlayerAdded, refreshWhileOpen)
+        connect(Players.PlayerRemoving, refreshWhileOpen)
+        return dropdown
+    end
+    function ui:PlayerDropdown(page, placeholder, readItems, changed)
+        local dropdown = self:Dropdown(page, placeholder, readItems, changed)
+        local function refreshWhileOpen()
+            if self.Alive and dropdown.Expanded then dropdown:Refresh() end
+        end
+        connect(Players.PlayerAdded, refreshWhileOpen)
+        connect(Players.PlayerRemoving, refreshWhileOpen)
         return dropdown
     end
     function ui:Refresh()
