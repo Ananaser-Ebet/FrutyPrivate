@@ -170,15 +170,12 @@ return function()
         BackgroundColor3 = colors.Border, BackgroundTransparency = 0.25, BorderSizePixel = 0}, window)
     local profile = create("Frame", {Position = UDim2.new(0, 14, 1, -64), Size = UDim2.new(0, 126, 0, 52),
         BackgroundTransparency = 1}, window)
-    local avatarStatus = "Запрос миниатюры ещё выполняется"
-    local avatar = create("ImageButton", {AutoButtonColor = false, Position = UDim2.fromOffset(2, 4), Size = UDim2.fromOffset(38, 38),
+    local avatarLocal = false
+    local avatar = create("ImageLabel", {Position = UDim2.fromOffset(2, 4), Size = UDim2.fromOffset(38, 38),
         BackgroundColor3 = colors.Surface, BorderSizePixel = 0, ImageColor3 = Color3.new(1, 1, 1),
         Image = "rbxthumb://type=AvatarHeadShot&id=" .. tostring(player.UserId) .. "&w=150&h=150"}, profile)
     corner(avatar, 19)
     create("UIStroke", {Color = colors.Border, Thickness = 1}, avatar)
-    connect(avatar.Activated, function()
-        ui:Notify("Avatar · 2026.12.12.10", avatarStatus .. " · IsLoaded=" .. tostring(avatar.IsLoaded), not avatar.IsLoaded)
-    end)
     local playerName = text(profile, player.Name, 12)
     playerName.Position, playerName.Size = UDim2.fromOffset(47, 2), UDim2.new(1, -49, 0, 18)
     playerName.TextTruncate = Enum.TextTruncate.AtEnd
@@ -186,28 +183,54 @@ return function()
     licence.Position, licence.Size = UDim2.fromOffset(47, 23), UDim2.new(1, -49, 0, 16)
     task.spawn(function()
         for attempt = 1, 30 do
-            if not ui.Alive or not avatar.Parent then return end
+            if not ui.Alive or not avatar.Parent or avatarLocal then return end
             local success, image, ready = pcall(Players.GetUserThumbnailAsync, Players, player.UserId,
                 Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size150x150)
-            if not ui.Alive or not avatar.Parent then return end
+            if not ui.Alive or not avatar.Parent or avatarLocal then return end
             if success and type(image) == "string" and image ~= "" then
-                avatarStatus = ready and "Roblox вернул готовую миниатюру" or "Roblox ещё готовит миниатюру"
                 avatar.Image = image
                 task.spawn(function()
-                    local preloadOk, preloadError = pcall(function()
-                        ContentProvider:PreloadAsync({avatar}, function(_, status)
-                            if ui.Alive then avatarStatus = "Загрузка текстуры: " .. status.Name end
-                        end)
-                    end)
-                    if not preloadOk and ui.Alive then avatarStatus = "PreloadAsync: " .. tostring(preloadError) end
+                    pcall(function() ContentProvider:PreloadAsync({avatar}) end)
                 end)
                 if ready then return end
-            elseif not success then
-                avatarStatus = "GetUserThumbnailAsync: " .. tostring(image)
-            else
-                avatarStatus = "Roblox вернул пустую миниатюру"
             end
             task.wait(math.min(0.5 + attempt * 0.1, 2))
+        end
+    end)
+    task.spawn(function()
+        task.wait(3)
+        if not ui.Alive or not avatar.Parent or avatar.IsLoaded then return end
+        local loadAsset = getcustomasset or getsynasset
+        if type(loadAsset) ~= "function" or type(writefile) ~= "function"
+            or type(isfolder) ~= "function" or type(makefolder) ~= "function" then return end
+        local http = game:GetService("HttpService")
+        for attempt = 1, 5 do
+            if not ui.Alive or not avatar.Parent then return end
+            local success, asset = pcall(function()
+                local response = http:JSONDecode(game:HttpGet("https://thumbnails.roblox.com/v1/users/avatar-headshot?userIds="
+                    .. tostring(player.UserId) .. "&size=150x150&format=Png&isCircular=false"))
+                local entry = type(response) == "table" and type(response.data) == "table" and response.data[1]
+                if type(entry) ~= "table" or entry.state ~= "Completed" or entry.targetId ~= player.UserId
+                    or type(entry.imageUrl) ~= "string" then return nil end
+                local host = entry.imageUrl:match("^https://([^/]+)/")
+                if not host or not host:match("^[%w%-]+%.rbxcdn%.com$") then return nil end
+                local image = game:HttpGet(entry.imageUrl)
+                if type(image) ~= "string" or image:sub(1, 8) ~= "\137PNG\r\n\26\n" then return nil end
+                if not ui.Alive or not avatar.Parent then return nil end
+                if not isfolder("FrutyPrivate") then makefolder("FrutyPrivate") end
+                if not isfolder("FrutyPrivate/cache") then makefolder("FrutyPrivate/cache") end
+                local path = "FrutyPrivate/cache/avatar-" .. tostring(player.UserId) .. ".png"
+                writefile(path, image)
+                return loadAsset(path)
+            end)
+            if not ui.Alive or not avatar.Parent then return end
+            if success and type(asset) == "string" and asset ~= "" then
+                avatarLocal = true
+                avatar.Image = asset
+                pcall(function() ContentProvider:PreloadAsync({avatar}) end)
+                return
+            end
+            task.wait(attempt)
         end
     end)
     local notices = create("Frame", {ZIndex = 20, AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -20, 1, -20),
@@ -648,4 +671,4 @@ return function()
     end
     ui:SetTheme(ui.Theme)
     return ui
-end, "2026.12.12.10"
+end, "2026.12.12.11"
