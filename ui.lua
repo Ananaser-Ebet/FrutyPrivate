@@ -158,11 +158,23 @@ return function()
         Image = "rbxthumb://type=AvatarHeadShot&id=" .. tostring(player.UserId) .. "&w=150&h=150"}, profile)
     corner(avatar, 19)
     create("UIStroke", {Color = colors.Border, Thickness = 1}, avatar)
-    local playerName = text(profile, player.DisplayName, 12)
+    local playerName = text(profile, player.Name, 12)
     playerName.Position, playerName.Size = UDim2.fromOffset(47, 2), UDim2.new(1, -49, 0, 18)
     playerName.TextTruncate = Enum.TextTruncate.AtEnd
     local licence = text(profile, "Licence: Test", 10, true)
     licence.Position, licence.Size = UDim2.fromOffset(47, 23), UDim2.new(1, -49, 0, 16)
+    task.spawn(function()
+        for _ = 1, 8 do
+            if not ui.Alive then return end
+            local ok, image, ready = pcall(Players.GetUserThumbnailAsync, Players, player.UserId,
+                Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size150x150)
+            if ok and type(image) == "string" then
+                avatar.Image = image
+                if ready then return end
+            end
+            task.wait(0.5)
+        end
+    end)
     task.spawn(function()
         for _ = 1, 8 do
             if not ui.Alive then return end
@@ -331,6 +343,12 @@ return function()
             outline(2, 2, 14, 14, 7)
             line(6, 6, 2); line(12, 6, 2); line(6, 12, 2); line(12, 12, 2)
             outline(8, 8, 2, 2, 2)
+        elseif name == "Friends" then
+            outline(3, 2, 5, 5, 4); outline(10, 2, 5, 5, 4)
+            line(5, 13, 8, -8); line(13, 13, 8, 8); line(9, 13, 9, 0, 2)
+        elseif name == "Settings" then
+            outline(2, 2, 14, 14, 7); outline(7, 7, 4, 4, 4)
+            line(9, 1, 3, 0, 2); line(9, 17, 3, 0, 2); line(1, 9, 3, 90, 2); line(17, 9, 3, 90, 2)
         else
             outline(3, 2, 12, 14, 3); line(9, 7, 6); line(9, 10, 6); line(8, 13, 4)
         end
@@ -504,7 +522,7 @@ return function()
                 empty.Size = UDim2.new(1, 0, 0, 28)
             end
             resize()
-            if changed and not silent then changed(self.Value) end
+            if changed and not silent and preferred ~= nil then changed(self.Value) end
         end
         connect(control.Activated, function()
             if not expanded then
@@ -521,15 +539,6 @@ return function()
         local dropdown = self:Dropdown(page, placeholder, readItems, changed)
         local function refreshWhileOpen()
             if self.Alive and dropdown.Expanded then dropdown:Refresh(nil, true) end
-        end
-        connect(Players.PlayerAdded, refreshWhileOpen)
-        connect(Players.PlayerRemoving, refreshWhileOpen)
-        return dropdown
-    end
-    function ui:PlayerDropdown(page, placeholder, readItems, changed)
-        local dropdown = self:Dropdown(page, placeholder, readItems, changed)
-        local function refreshWhileOpen()
-            if self.Alive and dropdown.Expanded then dropdown:Refresh() end
         end
         connect(Players.PlayerAdded, refreshWhileOpen)
         connect(Players.PlayerRemoving, refreshWhileOpen)
