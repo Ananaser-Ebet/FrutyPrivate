@@ -2,6 +2,7 @@ return function()
     local Players = game:GetService("Players")
     local Input = game:GetService("UserInputService")
     local TweenService = game:GetService("TweenService")
+    local ContentProvider = game:GetService("ContentProvider")
     local player = Players.LocalPlayer
     local ui = {Connections = {}, Controls = {}, Alive = true, Visible = true}
     local colors = {
@@ -174,22 +175,32 @@ return function()
         Image = "rbxthumb://type=AvatarHeadShot&id=" .. tostring(player.UserId) .. "&w=150&h=150"}, profile)
     corner(avatar, 19)
     create("UIStroke", {Color = colors.Border, Thickness = 1}, avatar)
+    local avatarFallback = text(avatar, string.upper(string.sub(player.DisplayName, 1, 2)), 13)
+    avatarFallback.TextXAlignment = Enum.TextXAlignment.Center
+    local function refreshAvatar()
+        if ui.Alive and avatar.Parent then avatarFallback.Visible = not avatar.IsLoaded end
+    end
+    connect(avatar:GetPropertyChangedSignal("IsLoaded"), refreshAvatar)
+    refreshAvatar()
     local playerName = text(profile, player.Name, 12)
     playerName.Position, playerName.Size = UDim2.fromOffset(47, 2), UDim2.new(1, -49, 0, 18)
     playerName.TextTruncate = Enum.TextTruncate.AtEnd
     local licence = text(profile, "Licence: Test", 10, true)
     licence.Position, licence.Size = UDim2.fromOffset(47, 23), UDim2.new(1, -49, 0, 16)
     task.spawn(function()
-        for _ = 1, 8 do
+        for attempt = 1, 12 do
             if not ui.Alive or not avatar.Parent then return end
             local success, image, ready = pcall(Players.GetUserThumbnailAsync, Players, player.UserId,
                 Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size150x150)
             if not ui.Alive or not avatar.Parent then return end
-            if success and type(image) == "string" then
+            if success and ready and type(image) == "string" and image ~= "" then
                 avatar.Image = image
-                if ready then return end
+                pcall(function() ContentProvider:PreloadAsync({avatar}) end)
+                if not ui.Alive or not avatar.Parent then return end
+                refreshAvatar()
+                if avatar.IsLoaded then return end
             end
-            task.wait(0.5)
+            task.wait(math.min(attempt * 0.5, 3))
         end
     end)
     local notices = create("Frame", {ZIndex = 20, AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -20, 1, -20),
@@ -482,6 +493,28 @@ return function()
         connect(valueBox.FocusLost, function() write(tonumber(valueBox.Text)); refresh() end)
         register(refresh)
     end
+    function ui:RGB(page, read, write)
+        local frame = create("Frame", {Size = UDim2.new(1, 0, 0, 43), BackgroundTransparency = 1,
+            LayoutOrder = #page:GetChildren()}, page)
+        create("UIListLayout", {FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8),
+            SortOrder = Enum.SortOrder.LayoutOrder, VerticalAlignment = Enum.VerticalAlignment.Center}, frame)
+        for index, channel in ipairs({"R", "G", "B"}) do
+            local cell = create("Frame", {Size = UDim2.new(1 / 3, -16 / 3, 0, 35),
+                BackgroundColor3 = colors.Surface, BorderSizePixel = 0, LayoutOrder = index}, frame)
+            corner(cell, 7)
+            local caption = text(cell, channel, 12, true)
+            caption.Position, caption.Size = UDim2.fromOffset(10, 0), UDim2.new(0, 18, 1, 0)
+            local box = create("TextBox", {Position = UDim2.fromOffset(30, 0), Size = UDim2.new(1, -36, 1, 0),
+                BackgroundTransparency = 1, TextColor3 = colors.Text, Font = Enum.Font.GothamMedium,
+                TextSize = 13, ClearTextOnFocus = false}, cell)
+            local function refresh()
+                if not box:IsFocused() then box.Text = tostring(read()[index]) end
+            end
+            connect(box.FocusLost, function() write(index, tonumber(box.Text)); refresh() end)
+            register(refresh)
+        end
+        return frame
+    end
     function ui:Action(page, caption, action, binding)
         if binding then
             local frame, label = row(page, caption)
@@ -505,7 +538,7 @@ return function()
         corner(entry)
         return entry
     end
-    function ui:Dropdown(page, placeholder, readItems, changed)
+    function ui:Dropdown(page, placeholder, readItems, changed, formatItem)
         local dropdown = {Value = nil, Expanded = false}
         local frame = create("Frame", {Size = UDim2.new(1, 0, 0, 38), BackgroundTransparency = 1,
             ClipsDescendants = true, LayoutOrder = #page:GetChildren()}, page)
@@ -542,16 +575,16 @@ return function()
             local found = false
             for _, name in ipairs(items) do if name == selected then found = true; break end end
             self.Value = found and selected or items[1]
-            caption.Text = self.Value or placeholder
+            caption.Text = self.Value and (formatItem and formatItem(self.Value) or self.Value) or placeholder
             caption.TextColor3 = self.Value and colors.Text or colors.Muted
             for index, name in ipairs(items) do
                 local item = create("TextButton", {Size = UDim2.new(1, -5, 0, 28), BackgroundColor3 = colors.Surface,
-                    BorderSizePixel = 0, AutoButtonColor = true, Text = name, TextSize = 12, Font = Enum.Font.GothamMedium,
+                    BorderSizePixel = 0, AutoButtonColor = true, Text = formatItem and formatItem(name) or name, TextSize = 12, Font = Enum.Font.GothamMedium,
                     TextColor3 = name == self.Value and colors.Accent or colors.Text, LayoutOrder = index}, list)
                 corner(item, 5)
                 item.Activated:Connect(function()
                     self.Value = name
-                    caption.Text, caption.TextColor3 = name, colors.Text
+                    caption.Text, caption.TextColor3 = formatItem and formatItem(name) or name, colors.Text
                     for _, sibling in ipairs(list:GetChildren()) do
                         if sibling:IsA("TextButton") then sibling.TextColor3 = sibling == item and colors.Accent or colors.Text end
                     end
@@ -579,11 +612,14 @@ return function()
         end)
         return dropdown
     end
-    function ui:PlayerDropdown(page, placeholder, readItems, changed)
-        local dropdown = self:Dropdown(page, placeholder, readItems, changed)
+    function ui:PlayerDropdown(page, placeholder, readItems, changed, formatItem)
+        local dropdown = self:Dropdown(page, placeholder, readItems, changed, formatItem)
         local function refreshPlayers()
             task.defer(function()
-                if self.Alive then dropdown:Refresh(nil, true) end
+                if self.Alive then
+                    dropdown:Refresh(nil, true)
+                    if changed then changed(dropdown.Value) end
+                end
             end)
         end
         connect(Players.PlayerAdded, refreshPlayers)
@@ -605,4 +641,4 @@ return function()
     end
     ui:SetTheme(ui.Theme)
     return ui
-end, "2026.12.12.7"
+end, "2026.12.12.8"
