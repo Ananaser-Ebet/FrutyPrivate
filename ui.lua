@@ -1,8 +1,13 @@
-local Players = game:GetService("Players")
-local Input = game:GetService("UserInputService")
-local TweenService = game:GetService("TweenService")
-
 return function()
+    local Players = game:GetService("Players")
+    local Input = game:GetService("UserInputService")
+    local TweenService = game:GetService("TweenService")
+    local player = Players.LocalPlayer
+    local thumbnail = ""
+    pcall(function()
+        local image = Players:GetUserThumbnailAsync(player.UserId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size100x100)
+        if type(image) == "string" then thumbnail = image end
+    end)
     local ui = {Connections = {}, Controls = {}, Alive = true, Visible = true}
     local colors = {
         Background = Color3.fromRGB(19, 21, 25), Surface = Color3.fromRGB(27, 30, 35),
@@ -77,11 +82,24 @@ return function()
         BackgroundColor3 = colors.Border, BorderSizePixel = 0}, window)
     local hide = button(header, "−")
     hide.Position, hide.Size = UDim2.new(1, -49, 0, 18), UDim2.fromOffset(28, 28)
-    local nav = create("Frame", {Position = UDim2.fromOffset(14, 72), Size = UDim2.new(0, 126, 1, -88), BackgroundTransparency = 1}, window)
+    local nav = create("Frame", {Position = UDim2.fromOffset(14, 72), Size = UDim2.new(0, 126, 1, -155), BackgroundTransparency = 1}, window)
     create("Frame", {Position = UDim2.fromOffset(145, 80), Size = UDim2.new(0, 1, 1, -102),
         BackgroundColor3 = colors.Border, BackgroundTransparency = 0.4, BorderSizePixel = 0}, window)
-    create("UIListLayout", {Padding = UDim.new(0, 7), SortOrder = Enum.SortOrder.LayoutOrder}, nav)
+    create("UIListLayout", {Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder}, nav)
     local body = create("Frame", {Position = UDim2.fromOffset(156, 72), Size = UDim2.new(1, -174, 1, -90), BackgroundTransparency = 1}, window)
+    create("Frame", {Position = UDim2.new(0, 14, 1, -72), Size = UDim2.new(0, 126, 0, 1),
+        BackgroundColor3 = colors.Border, BackgroundTransparency = 0.25, BorderSizePixel = 0}, window)
+    local profile = create("Frame", {Position = UDim2.new(0, 14, 1, -64), Size = UDim2.new(0, 126, 0, 52),
+        BackgroundTransparency = 1}, window)
+    local avatar = create("ImageLabel", {Position = UDim2.fromOffset(2, 4), Size = UDim2.fromOffset(38, 38),
+        BackgroundColor3 = colors.Surface, BorderSizePixel = 0, Image = thumbnail}, profile)
+    corner(avatar, 19)
+    create("UIStroke", {Color = colors.Border, Thickness = 1}, avatar)
+    local playerName = text(profile, player.DisplayName, 12)
+    playerName.Position, playerName.Size = UDim2.fromOffset(47, 2), UDim2.new(1, -49, 0, 18)
+    playerName.TextTruncate = Enum.TextTruncate.AtEnd
+    local licence = text(profile, "Licence: Test", 10, true)
+    licence.Position, licence.Size = UDim2.fromOffset(47, 23), UDim2.new(1, -49, 0, 16)
     local notices = create("Frame", {AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -20, 1, -20),
         Size = UDim2.new(1, -40, 0, 252), BackgroundTransparency = 1}, ui.Root)
     create("UISizeConstraint", {MaxSize = Vector2.new(320, 252)}, notices)
@@ -167,11 +185,13 @@ return function()
         for pageName, page in pairs(pages) do
             page.Visible = pageName == name
             tabs[pageName].TextColor3 = pageName == name and colors.Accent or colors.Muted
+            local tint = pageName == name and colors.Accent or colors.Muted
             for _, shape in ipairs(icons[pageName]:GetDescendants()) do
-                if shape:IsA("UIStroke") then shape.Color = pageName == name and colors.Accent or colors.Muted
-                elseif shape:IsA("Frame") and shape.BackgroundTransparency == 0 then shape.BackgroundColor3 = pageName == name and colors.Accent or colors.Muted
-                elseif shape:IsA("ImageLabel") then shape.ImageColor3 = pageName == name and colors.Accent or colors.Muted end
+                if shape:IsA("UIStroke") then shape.Color = tint
+                elseif shape:IsA("Frame") and shape.BackgroundTransparency == 0 then shape.BackgroundColor3 = tint
+                elseif shape:IsA("ImageLabel") then shape.ImageColor3 = tint end
             end
+            if icons[pageName]:IsA("ImageLabel") then icons[pageName].ImageColor3 = tint end
             indicators[pageName].Visible = pageName == name
         end
         pages[name].Position = UDim2.fromOffset(6, 0)
@@ -190,9 +210,9 @@ return function()
         caption.Position, caption.Size = UDim2.fromOffset(36, 0), UDim2.new(1, -40, 1, 0)
         local icon = create("Frame", {BackgroundTransparency = 1, Position = UDim2.fromOffset(11, 8), Size = UDim2.fromOffset(18, 18)}, tab)
         icons[name] = icon
-        local function line(x, y, width, rotation)
+        local function line(x, y, width, rotation, height)
             create("Frame", {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(x, y),
-                Size = UDim2.fromOffset(width, 2), Rotation = rotation or 0, BorderSizePixel = 0, BackgroundColor3 = colors.Muted}, icon)
+                Size = UDim2.fromOffset(width, height or 1.6), Rotation = rotation or 0, BorderSizePixel = 0, BackgroundColor3 = colors.Muted}, icon)
         end
         local function outline(x, y, width, height, radius)
             local shape = create("Frame", {Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(width, height), BackgroundTransparency = 1}, icon)
@@ -200,21 +220,28 @@ return function()
             create("UIStroke", {Color = colors.Muted, Thickness = 1.5}, shape)
         end
         if customIcon then
-            create("ImageLabel", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Image = customIcon, ImageColor3 = colors.Muted}, icon)
+            icon:Destroy()
+            icon = create("ImageLabel", {Position = UDim2.fromOffset(11, 8), Size = UDim2.fromOffset(18, 18),
+                BackgroundTransparency = 1, Image = customIcon, ImageColor3 = colors.Muted}, tab)
+            icons[name] = icon
         elseif name == "Aim" then
             outline(3, 3, 12, 12, 8)
             line(9, 2, 5, 90); line(9, 16, 5, 90); line(2, 9, 5); line(16, 9, 5)
         elseif name == "Weapons" then
-            outline(2, 4, 14, 5); line(7, 12, 8, 90); line(13, 11, 4, 90)
+            -- Compact side profile: barrel, slide, trigger guard and angled grip.
+            line(8, 5, 11, 0, 3); line(13, 7, 6, 0, 2)
+            line(5, 8, 8, 0, 3); line(4, 10, 3, 0, 2)
+            line(7, 13, 7, -58, 3); line(10, 11, 4, -68, 1.5)
+            line(15, 10, 2, 90, 1.5)
         elseif name == "Visuals" then
-            outline(1, 4, 16, 10, 7); outline(7, 7, 4, 4, 4)
+            outline(2, 4, 14, 10, 7); outline(7, 7, 4, 4, 4)
         elseif name == "World" then
-            outline(1, 1, 16, 16, 9); outline(6, 1, 6, 16, 6); line(9, 9, 16)
+            outline(2, 2, 14, 14, 8); outline(6, 2, 6, 14, 5); line(9, 9, 14)
         elseif name == "Misc" then
-            line(4, 9, 16, 90); line(9, 9, 16, 90); line(14, 9, 16, 90)
-            outline(2, 4, 4, 4); outline(7, 10, 4, 4); outline(12, 6, 4, 4)
+            outline(2, 2, 14, 14, 8); outline(6, 6, 6, 6, 6); line(9, 1, 3, 90); line(9, 17, 3, 90)
+            line(1, 9, 3); line(17, 9, 3)
         else
-            outline(3, 1, 12, 16); line(9, 6, 6); line(9, 10, 6); line(8, 14, 4)
+            outline(3, 2, 12, 14, 3); line(9, 7, 6); line(9, 10, 6); line(8, 13, 4)
         end
         indicators[name] = create("Frame", {Size = UDim2.fromOffset(2, 16), Position = UDim2.new(0, 0, 0.5, -8),
             BackgroundColor3 = colors.Accent, BorderSizePixel = 0, Visible = false}, tab)
