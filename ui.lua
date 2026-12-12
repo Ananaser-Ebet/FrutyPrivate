@@ -12,6 +12,7 @@ return function()
     }
     local tweens, pages, tabs, indicators, icons, themeBindings = {}, {}, {}, {}, {}, {}
     local activePage, dragInput, dragStart, windowStart
+    local selectPage
     local bindTheme
     local function create(className, properties, parent)
         local instance = Instance.new(className)
@@ -75,7 +76,6 @@ return function()
     local window = create("CanvasGroup", {Size = UDim2.fromOffset(600, 540), Position = UDim2.fromOffset(36, 100),
         BackgroundColor3 = colors.Background, BorderSizePixel = 0, GroupTransparency = 1}, ui.Root)
     corner(window, 12)
-    bindTheme(window, "BackgroundColor3", "Background")
     local windowStroke = bindTheme(create("UIStroke", {Color = colors.Border, Thickness = 1}, window), "Color", "Border")
     local windowGradient = create("UIGradient", {Rotation = 28}, window)
     local scale = create("UIScale", {Scale = 1}, window)
@@ -100,6 +100,7 @@ return function()
         if not selected then return false end
         self.Theme = name
         for role, value in pairs(selected) do if role ~= "Glow" then colors[role] = value end end
+        window.BackgroundColor3 = Color3.new(1, 1, 1)
         for _, entry in ipairs(themeBindings) do
             if entry.Instance.Parent then entry.Instance[entry.Property] = selected[entry.Role] end
         end
@@ -114,6 +115,7 @@ return function()
                 elseif shape:IsA("ImageLabel") then shape.ImageColor3 = tint end
             end
         end
+        if selectPage and activePage then selectPage(activePage) end
         self:Refresh()
         return true
     end
@@ -124,6 +126,7 @@ return function()
         for _, entry in ipairs(themeBindings) do
             if entry.Role == "Accent" and entry.Instance.Parent then entry.Instance[entry.Property] = color end
         end
+        if selectPage and activePage then selectPage(activePage) end
         self:Refresh()
         return true
     end
@@ -167,21 +170,10 @@ return function()
     licence.Position, licence.Size = UDim2.fromOffset(47, 23), UDim2.new(1, -49, 0, 16)
     task.spawn(function()
         for _ = 1, 8 do
-            if not ui.Alive then return end
-            local ok, image, ready = pcall(Players.GetUserThumbnailAsync, Players, player.UserId,
-                Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size150x150)
-            if ok and type(image) == "string" then
-                avatar.Image = image
-                if ready then return end
-            end
-            task.wait(0.5)
-        end
-    end)
-    task.spawn(function()
-        for _ = 1, 8 do
-            if not ui.Alive then return end
+            if not ui.Alive or not avatar.Parent then return end
             local success, image, ready = pcall(Players.GetUserThumbnailAsync, Players, player.UserId,
                 Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size150x150)
+            if not ui.Alive or not avatar.Parent then return end
             if success and type(image) == "string" then
                 avatar.Image = image
                 if ready then return end
@@ -252,6 +244,12 @@ return function()
             ui.ConsumedInput = event
             if event.KeyCode == Enum.KeyCode.Escape then
                 ui.CapturingBind = nil
+                ui:Refresh()
+            elseif event.KeyCode == Enum.KeyCode.Backspace or event.KeyCode == Enum.KeyCode.Delete then
+                local binding = ui.CapturingBind
+                ui.CapturingBind = nil
+                binding.write(Enum.KeyCode.Unknown)
+                ui:Refresh()
             elseif event.KeyCode ~= Enum.KeyCode.Unknown then
                 local binding = ui.CapturingBind
                 ui.CapturingBind = nil
@@ -282,7 +280,7 @@ return function()
     connect(Input.InputEnded, function(event)
         if event == dragInput or event.UserInputType == Enum.UserInputType.MouseButton1 then dragInput = nil end
     end)
-    local function selectPage(name)
+    selectPage = function(name)
         activePage = name
         for pageName, page in pairs(pages) do
             page.Visible = pageName == name
@@ -330,11 +328,9 @@ return function()
             outline(3, 3, 12, 12, 8)
             line(9, 2, 5, 90); line(9, 16, 5, 90); line(2, 9, 5); line(16, 9, 5)
         elseif name == "Weapons" then
-            -- Minimal crossed ammunition mark.
             line(6, 10, 13, -45, 3); line(12, 10, 13, 45, 3)
             line(6, 4, 4, -45); line(12, 4, 4, 45)
         elseif name == "Visuals" then
-            -- Compact portrait frame and shoulders.
             outline(3, 1, 12, 16, 5)
             outline(7, 4, 4, 4, 4)
             line(9, 13, 8, 0, 1.7)
@@ -361,23 +357,27 @@ return function()
         if not activePage then selectPage(name) end
         return page
     end
+    local register
+    local function bindControl(parent, read, write, position)
+        local control = button(parent, "")
+        control.Size, control.Position = UDim2.fromOffset(42, 26), position
+        local function refresh()
+            local capturing = ui.CapturingBind and ui.CapturingBind.write == write
+            local current = read()
+            control.Text = capturing and "Press…" or (current and current ~= Enum.KeyCode.Unknown and current.Name or "—")
+        end
+        connect(control.Activated, function() ui.CapturingBind = {write = write}; refresh() end)
+        register(refresh)
+        return control
+    end
     function ui:Bind(page, captionText, read, write)
         local frame = create("Frame", {Size = UDim2.new(1, 0, 0, 43), BackgroundColor3 = colors.Surface,
             BorderSizePixel = 0, LayoutOrder = #page:GetChildren()}, page)
         corner(frame, 8)
         bindTheme(frame, "BackgroundColor3", "Surface")
         local label = text(frame, captionText, 13)
-        label.Position, label.Size = UDim2.fromOffset(12, 0), UDim2.new(1, -112, 1, 0)
-        local control = button(frame, "")
-        control.Size, control.Position = UDim2.fromOffset(90, 28), UDim2.new(1, -100, 0.5, -14)
-        local function refresh()
-            local capturing = self.CapturingBind and self.CapturingBind.write == write
-            local current = read()
-            control.Text = capturing and "Press key…" or (current and current ~= Enum.KeyCode.Unknown and current.Name or "Unbound")
-        end
-        connect(control.Activated, function() self.CapturingBind = {write = write}; refresh() end)
-        register(refresh)
-        return control
+        label.Position, label.Size = UDim2.fromOffset(12, 0), UDim2.new(1, -66, 1, 0)
+        return bindControl(frame, read, write, UDim2.new(1, -52, 0.5, -13))
     end
     function ui:SetMenuBind(keyCode)
         if typeof(keyCode) == "EnumItem" and keyCode.EnumType == Enum.KeyCode then self.MenuBind = keyCode end
@@ -398,25 +398,28 @@ return function()
         create("UIStroke", {Color = colors.Border, Transparency = 0.65, Thickness = 1}, frame)
         local label = text(frame, caption)
         label.Position, label.Size = UDim2.fromOffset(12, 0), UDim2.new(1, -148, 1, 0)
-        return frame
+        return frame, label
     end
-    local function register(refresh)
+    register = function(refresh)
         table.insert(ui.Controls, refresh)
         refresh()
     end
-    function ui:Toggle(page, caption, read, write, adjacent)
-        local frame = row(page, caption)
-        local hitbox = create("TextButton", {Size = UDim2.new(1, adjacent and -136 or -54, 1, 0),
+    function ui:Toggle(page, caption, read, write, adjacent, binding)
+        local frame, label = row(page, caption)
+        local occupied = adjacent and (binding and 180 or 130) or (binding and 98 or 54)
+        label.Size = UDim2.new(1, -occupied - 8, 1, 0)
+        local hitbox = create("TextButton", {Size = UDim2.new(1, -occupied, 1, 0),
             BackgroundTransparency = 1, Text = "", AutoButtonColor = false, ZIndex = 2}, frame)
         local track = button(frame, "", true)
         track.ZIndex = 2
-        track.Size, track.Position = UDim2.fromOffset(34, 20), UDim2.new(1, -46, 0.5, -10)
+        track.Size = UDim2.fromOffset(34, 20)
+        track.Position = UDim2.new(1, binding and -98 or -46, 0.5, -10)
         corner(track, 10)
         local dot = create("Frame", {Size = UDim2.fromOffset(14, 14), BorderSizePixel = 0, BackgroundColor3 = colors.Text}, track)
         corner(dot, 7)
         local function refresh()
             local enabled = read()
-            animate(track, {BackgroundColor3 = enabled and Color3.fromRGB(49, 70, 63) or colors.Background})
+            animate(track, {BackgroundColor3 = enabled and colors.Accent:Lerp(colors.Background, 0.55) or colors.Background})
             animate(dot, {Position = UDim2.fromOffset(enabled and 17 or 3, 3), BackgroundColor3 = enabled and colors.Accent or colors.Muted})
         end
         connect(track.Activated, function() write(not read()); refresh() end)
@@ -426,11 +429,12 @@ return function()
         register(refresh)
         if adjacent then
             local mode = button(frame, "")
-            mode.Size, mode.Position = UDim2.fromOffset(76, 26), UDim2.new(1, -130, 0.5, -13)
+            mode.Size, mode.Position = UDim2.fromOffset(binding and 64 or 76, 26), UDim2.new(1, binding and -180 or -130, 0.5, -13)
             local function refreshMode() mode.Text = adjacent.Read() end
             connect(mode.Activated, function() adjacent.Write(); refreshMode() end)
             register(refreshMode)
         end
+        if binding then bindControl(frame, binding.Read, binding.Write, UDim2.new(1, -52, 0.5, -13)) end
     end
     function ui:Choice(page, caption, read, advance)
         local frame = row(page, caption)
@@ -450,7 +454,16 @@ return function()
         connect(valueBox.FocusLost, function() write(tonumber(valueBox.Text)); refresh() end)
         register(refresh)
     end
-    function ui:Action(page, caption, action)
+    function ui:Action(page, caption, action, binding)
+        if binding then
+            local frame, label = row(page, caption)
+            label.Size = UDim2.new(1, -66, 1, 0)
+            local hitbox = create("TextButton", {Size = UDim2.new(1, -54, 1, 0), BackgroundTransparency = 1,
+                Text = "", AutoButtonColor = false, ZIndex = 2}, frame)
+            connect(hitbox.Activated, action)
+            bindControl(frame, binding.Read, binding.Write, UDim2.new(1, -52, 0.5, -13))
+            return frame
+        end
         local control = button(page, caption)
         control.Size, control.LayoutOrder = UDim2.new(1, 0, 0, 36), #page:GetChildren()
         connect(control.Activated, action)
@@ -515,12 +528,13 @@ return function()
                         if sibling:IsA("TextButton") then sibling.TextColor3 = sibling == item and colors.Accent or colors.Text end
                     end
                     expanded = false
+                    self.Expanded = false
                     resize()
                     if changed then changed(name) end
                 end)
             end
             if #items == 0 then
-                local empty = text(list, "Нет сохранённых конфигов", 12, true)
+                local empty = text(list, placeholder .. " — empty", 12, true)
                 empty.Size = UDim2.new(1, 0, 0, 28)
             end
             resize()
@@ -539,11 +553,13 @@ return function()
     end
     function ui:PlayerDropdown(page, placeholder, readItems, changed)
         local dropdown = self:Dropdown(page, placeholder, readItems, changed)
-        local function refreshWhileOpen()
-            if self.Alive and dropdown.Expanded then dropdown:Refresh(nil, true) end
+        local function refreshPlayers()
+            task.defer(function()
+                if self.Alive then dropdown:Refresh(nil, true) end
+            end)
         end
-        connect(Players.PlayerAdded, refreshWhileOpen)
-        connect(Players.PlayerRemoving, refreshWhileOpen)
+        connect(Players.PlayerAdded, refreshPlayers)
+        connect(Players.PlayerRemoving, refreshPlayers)
         return dropdown
     end
     function ui:Refresh()
