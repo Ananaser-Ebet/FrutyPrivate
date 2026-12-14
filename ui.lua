@@ -334,8 +334,25 @@ return function()
         register(function() control:SetDesc(tostring(read())) end)
         return control
     end
-    function ui:Number(page, caption, read, write)
+    local numberRanges = {
+        ["Silent lead time · s"] = {0, 0.5, 0.005}, ["Aimbot lead time · s"] = {0, 0.5, 0.005},
+        ["Smoothing · s"] = {0.04, 1.5, 0.01}, ["Aim speed · deg/s"] = {5, 360, 1},
+        ["Curve"] = {0, 0.6, 0.01}, ["FOV radius · px"] = {20, 800, 1},
+        ["Max distance · studs"] = {50, 10000, 1}, ["Trigger radius · px"] = {2, 80, 1},
+        ["Trigger peek lead · s"] = {0, 0.25, 0.005}, ["Spin speed · deg/s"] = {90, 14400, 30},
+        ["Yaw offset · deg"] = {-180, 180, 1}, ["Pitch angle · deg"] = {-75, 75, 1},
+        ["Random interval · s"] = {0.05, 5, 0.05}, ["Self chams opacity"] = {0, 1, 0.01},
+    }
+    function ui:Number(page, caption, read, write, range)
         local control
+        range = range or numberRanges[caption]
+        if range then
+            control = track(page, page:Slider({Title = caption, Step = range[3], Width = 170,
+                Value = {Min = range[1], Max = range[2], Default = read()},
+                Callback = callback(write)}))
+            register(function() control:Set(read()) end)
+            return control
+        end
         control = track(page, page:Input({Title = caption, Value = tostring(read()), Placeholder = "Number",
             Callback = callback(function(value) write(tonumber(value)) end)}))
         register(function()
@@ -347,7 +364,7 @@ return function()
     function ui:RGB(page, read, write)
         for index, channel in ipairs({"Red", "Green", "Blue"}) do
             self:Number(page, "Custom accent · " .. channel, function() return read()[index] end,
-                function(value) write(index, value) end)
+                function(value) write(index, value) end, {0, 255, 1})
         end
     end
     function ui:Label(page, caption)
@@ -388,12 +405,19 @@ return function()
             if not table.find(items, selected) then selected = items[1] end
             local values = displayValues(items)
             self.Value = selected
-            -- WindUI queues callbacks on Refresh. Set the canonical selection
-            -- first so queued notifications for that same selection are ignored.
-            control.Value = nil
-            for _, value in ipairs(values) do if value.FrutyValue == selected then control.Value = value; break end end
-            control:Refresh(values)
-            control:Display()
+            -- With Callback=nil the pinned library schedules the callback-free
+            -- branch, instead of a closure that reads control.Callback later.
+            local savedCallback = control.Callback
+            control.Callback = nil
+            local refreshed, message = pcall(function()
+                control.Value = nil
+                for _, value in ipairs(values) do if value.FrutyValue == selected then control.Value = value; break end end
+                control.Values = values
+                control:Refresh(values)
+                control:Display()
+            end)
+            control.Callback = savedCallback
+            if not refreshed then error(message, 0) end
             if changed and not silent and preferred ~= nil then changed(self.Value) end
         end
         connect(control.ElementFrame.InputBegan, function(event)
@@ -414,5 +438,7 @@ return function()
         connect(Players.PlayerAdded, refresh); connect(Players.PlayerRemoving, refresh)
         return dropdown
     end
+    -- Keep the framework's error reporting visible for UI callback failures.
+    window.Debug = true
     return ui
 end, "2026.12.14.3-windui"
