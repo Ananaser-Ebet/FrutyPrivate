@@ -32,6 +32,7 @@ local function createScope()
         requireActive()
         local object = engineInstance.new(...)
         scope.Instances[object] = true
+        object.Destroying:Once(function() scope.Instances[object] = nil end)
         return object
     end}, {__index = engineInstance})
     local function schedule(method, seconds, callback, ...)
@@ -89,12 +90,14 @@ end
 return function()
     local Players = game:GetService("Players")
     local Input = game:GetService("UserInputService")
+    local TweenService = game:GetService("TweenService")
     local ui = {Alive = true, Visible = true, Controls = {}, Theme = "Violet", MenuBind = Enum.KeyCode.RightShift,
         ThemeNames = {"Violet", "Graphite", "Glacier", "Ember", "Pearl"}}
     local scope = createScope()
     local library, window
     local syncing = false
-    local pages, accentObjects, dropdowns = {}, {}, {}
+    local pages, accentObjects, dropdowns, themed = {}, {}, {}, {}
+    local activePopup, closePopup
     local accent = Color3.fromRGB(167, 139, 250)
     local function connect(signal, callback) return scope.Connect(signal, callback) end
     local function new(className, properties, parent)
@@ -137,6 +140,7 @@ return function()
             WindowTopbarTitle = Color3.fromHex(colors[3])})
         library:SetTheme("Fruty Private")
         for _, object in ipairs(accentObjects) do if object.Parent then object.TextColor3 = accent end end
+        for _, refresh in ipairs(themed) do refresh() end
     end
     function ui:SetTheme(name)
         if not themeColors[name] then return false end
@@ -170,6 +174,7 @@ return function()
                 and pointer.X <= position.X + size.X and pointer.Y <= position.Y + size.Y
         end
         if contains(window.UIElements.Main) then return true end
+        if activePopup and contains(activePopup.Frame) then return true end
         for _, dropdown in ipairs(dropdowns) do
             if contains(dropdown.UIElements.MenuCanvas) then return true end
         end
@@ -196,6 +201,7 @@ return function()
         for _, page in ipairs(pages) do table.clear(page.Elements) end
         if window then table.clear(window.AllElements) end
         table.clear(self.Controls); table.clear(accentObjects); table.clear(dropdowns); table.clear(pages)
+        table.clear(themed)
         if not ok then error(problem, 0) end
     end
 
@@ -209,7 +215,7 @@ return function()
         applyTheme()
         window = library:CreateWindow({Title = "Fruty Private", Theme = "Fruty Private",
             Size = UDim2.fromOffset(750, 500), SideBarWidth = 165, Radius = 12,
-            Resizable = false, AutoScale = true, Transparent = false, Acrylic = false,
+            Resizable = false, AutoScale = true, Transparent = false, Acrylic = false, ElementsRadius = 9,
             HideSearchBar = true, ScrollBarEnabled = false, Topbar = {Height = 48, ButtonsType = "Default"},
             OpenButton = {Enabled = false}, User = {Enabled = false, Anonymous = true}})
         if not window then error("WINDUI_WINDOW_FAILED", 0) end
@@ -220,6 +226,7 @@ return function()
         window:OnOpen(function() ui.Visible = true end)
         window:OnClose(function()
             ui.Visible, ui.CapturingBind = false, nil
+            if closePopup then closePopup() end
             for _, control in ipairs(dropdowns) do if control.Opened then control:Close() end end
         end)
         window.Destroy = function() ui:Destroy() end
@@ -243,6 +250,17 @@ return function()
                 ui:Refresh()
                 return
             end
+            if activePopup then
+                if event.KeyCode == Enum.KeyCode.Escape then closePopup(); return end
+                if event.UserInputType == Enum.UserInputType.MouseButton1 or event.UserInputType == Enum.UserInputType.Touch then
+                    local pointer = Vector2.new(event.Position.X, event.Position.Y)
+                    local function inside(object)
+                        local p, s = object.AbsolutePosition, object.AbsoluteSize
+                        return pointer.X >= p.X and pointer.Y >= p.Y and pointer.X <= p.X + s.X and pointer.Y <= p.Y + s.Y
+                    end
+                    if not inside(activePopup.Frame) and not inside(activePopup.Anchor) then closePopup() end
+                end
+            end
             if not processed and not Input:GetFocusedTextBox() and event.KeyCode == ui.MenuBind then
                 ui:SetVisible(not ui.Visible)
             end
@@ -254,84 +272,238 @@ return function()
         error(tostring(problem) .. (cleaned and "" or "; cleanup: " .. tostring(cleanupError)), 0)
     end
 
+    local function colors() return themeColors[ui.Theme] end
+    local function theme(fn) themed[#themed + 1] = fn; fn() end
+    local function round(object, radius) new("UICorner", {CornerRadius = UDim.new(0, radius)}, object) end
+    local function text(parent, caption, size)
+        return new("TextLabel", {BackgroundTransparency = 1, Text = caption, TextSize = size or 13,
+            Font = Enum.Font.GothamMedium, TextXAlignment = Enum.TextXAlignment.Left,
+            TextTruncate = Enum.TextTruncate.AtEnd, BorderSizePixel = 0}, parent)
+    end
+    local function animate(object, properties)
+        TweenService:Create(object, TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), properties):Play()
+    end
+    local popupGui = new("ScreenGui", {Name = "FrutySettings", IgnoreGuiInset = true, ResetOnSpawn = false,
+        DisplayOrder = 84, ZIndexBehavior = Enum.ZIndexBehavior.Sibling}, library.ScreenGui.Parent)
+    closePopup = function()
+        if activePopup then activePopup.Frame.Visible = false; activePopup = nil end
+    end
+    window.TabModule:OnChange(function(index) window.CurrentTab = index; closePopup() end)
+    connect(window.UIElements.Main:GetPropertyChangedSignal("AbsolutePosition"), closePopup)
+    connect(popupGui:GetPropertyChangedSignal("AbsoluteSize"), closePopup)
+    local function popup(anchor, caption, width, height)
+        local frame = new("Frame", {Name = "SettingsPopover", Visible = false, BorderSizePixel = 0,
+            Size = UDim2.fromOffset(width, height), Active = true}, popupGui)
+        round(frame, 12)
+        local border = new("UIStroke", {Thickness = 1, Transparency = 0.35}, frame)
+        local popupScale = new("UIScale", {Scale = library.UIScale}, frame)
+        local title = text(frame, caption, 14)
+        title.Position, title.Size = UDim2.fromOffset(16, 0), UDim2.new(1, -58, 0, 46)
+        local close = new("TextButton", {Text = "×", TextSize = 22, Font = Enum.Font.Gotham,
+            BackgroundTransparency = 1, Size = UDim2.fromOffset(30, 30), Position = UDim2.new(1, -38, 0, 8)}, frame)
+        local body = new("ScrollingFrame", {Name = "Content", BackgroundTransparency = 1, BorderSizePixel = 0,
+            Position = UDim2.fromOffset(12, 46), Size = UDim2.new(1, -24, 1, -58),
+            CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y,
+            ScrollBarThickness = 2, ScrollingDirection = Enum.ScrollingDirection.Y}, frame)
+        new("UIListLayout", {Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder}, body)
+        local result = {Frame = frame, Body = body, Anchor = anchor}
+        theme(function()
+            frame.BackgroundColor3, border.Color = Color3.fromHex(colors()[2]), Color3.fromHex(colors()[5])
+            title.TextColor3, close.TextColor3, body.ScrollBarImageColor3 = Color3.fromHex(colors()[3]), Color3.fromHex(colors()[4]), accent
+        end)
+        connect(close.Activated, closePopup)
+        function result:Open()
+            if activePopup == self then closePopup(); return end
+            closePopup()
+            for _, dropdown in ipairs(dropdowns) do if dropdown.Opened then dropdown:Close() end end
+            local scale = library.UIScale
+            popupScale.Scale = scale
+            local viewport = popupGui.AbsoluteSize
+            local p, s = anchor.AbsolutePosition, anchor.AbsoluteSize
+            local w, h = math.min(width * scale, viewport.X - 16), math.min(height * scale, viewport.Y - 16)
+            frame.Size = UDim2.fromOffset(w / scale, h / scale)
+            local x = p.X + s.X + 10
+            if x + w > viewport.X - 8 then x = p.X - w - 10 end
+            frame.Position = UDim2.fromOffset(math.clamp(x, 8, math.max(8, viewport.X - w - 8)),
+                math.clamp(p.Y, 8, math.max(8, viewport.Y - h - 8)))
+            activePopup, frame.Visible = self, true
+            ui:Refresh()
+        end
+        return result
+    end
+    -- Reserve a footer below the scrolling navigation, using only supplied identity data.
+    window.UIElements.SideBarContainer.Size = UDim2.new(0, 165, 1, -132)
+    local footer = new("Frame", {Name = "Identity", BackgroundTransparency = 1, BorderSizePixel = 0,
+        Position = UDim2.new(0, 10, 1, -78), Size = UDim2.fromOffset(145, 64)}, window.UIElements.Main.Main)
+    local avatar = text(footer, string.upper(string.sub(Players.LocalPlayer.DisplayName, 1, 1)), 16)
+    avatar.TextXAlignment = Enum.TextXAlignment.Center
+    avatar.BackgroundTransparency, avatar.Size, avatar.Position = 0, UDim2.fromOffset(30, 30), UDim2.fromOffset(0, 7)
+    round(avatar, 10)
+    local nickname = text(footer, Players.LocalPlayer.DisplayName, 12)
+    nickname.Position, nickname.Size = UDim2.fromOffset(38, 6), UDim2.new(1, -38, 0, 19)
+    local username = text(footer, "@" .. Players.LocalPlayer.Name, 10)
+    username.Position, username.Size = UDim2.fromOffset(38, 25), UDim2.new(1, -38, 0, 16)
+    local license = text(footer, "License: unavailable", 10)
+    license.Position, license.Size = UDim2.fromOffset(0, 47), UDim2.new(1, 0, 0, 16)
+    function ui:SetLicenseStatus(value) if license.Text ~= value then license.Text = value end end
+    theme(function()
+        avatar.BackgroundColor3, avatar.TextColor3 = Color3.fromHex(colors()[5]), accent
+        nickname.TextColor3 = Color3.fromHex(colors()[3])
+        username.TextColor3, license.TextColor3 = Color3.fromHex(colors()[4]), Color3.fromHex(colors()[4])
+    end)
     local pageIcons = {Aim = "swords", Weapons = "crosshair", Visuals = "eye", World = "globe",
         Misc = "settings-2", Friends = "users", Configs = "folder-cog", Settings = "sliders-horizontal"}
     function ui:Page(name, customIcon)
         local page = window:Tab({Title = name, Icon = customIcon or pageIcons[name], Border = true,
             ShowTabTitle = false, CustomEmptyPage = {Icon = false, Title = false, Desc = false}})
         pages[#pages + 1] = page
+        local select = page.Select
+        page.Select = function(self, ...) closePopup(); return select(self, ...) end
         if #pages == 1 then page:Select() end
         return page
     end
     local function track(page, control)
+        local frame = control.ElementFrame
+        if not control.Surface then
+            new("UISizeConstraint", {MinSize = Vector2.new(0, 48)}, frame)
+            for _, key in ipairs({"InputFrame", "SliderFrame", "DropdownFrame", "ParagraphFrame"}) do
+                local native = control[key]
+                if native and native.UIElements.Title then native.UIElements.Title.TextSize = 13 end
+            end
+        end
         if page.FrutySettings then
-            table.insert(page.FrutySettings.Controls, control)
-            control.ElementFrame.Visible = false
+            local group = page.FrutySettings
+            control.SettingsGroup = group
+            table.insert(group.Controls, control)
+            control.ElementFrame.Parent = group.Body
+            control.ElementFrame.LayoutOrder = #group.Controls
+        else
+            page.FrutyLast = control
         end
         return control
     end
-    -- Settings stay in native, top-level WindUI rows to avoid its nested index bug.
-    function ui:BeginSettings(page, caption)
-        local group = {Controls = {}, Open = false}
-        local button = page:Button({Title = caption, Icon = "settings-2", Desc = "Click to expand",
-            Callback = callback(function()
-                group.Open = not group.Open
-                for _, control in ipairs(group.Controls) do control.ElementFrame.Visible = group.Open end
-                group.Button:SetDesc(group.Open and "Click to collapse" or "Click to expand")
-            end)})
-        group.Button = button
-        page.FrutySettings = group
+    local function row(page, caption)
+        local control = page:Space()
+        local frame = control.ElementFrame
+        frame.Name, frame.Size = "FrutyRow", UDim2.new(1, 0, 0, 48)
+        local background = new("TextButton", {Name = "Surface", Text = "", AutoButtonColor = false,
+            BorderSizePixel = 0, Size = UDim2.fromScale(1, 1)}, frame)
+        round(background, 9)
+        local title = text(background, caption)
+        title.Position, title.Size = UDim2.fromOffset(14, 0), UDim2.new(1, -28, 1, 0)
+        local actions = new("Frame", {Name = "Actions", BackgroundTransparency = 1,
+            AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0),
+            Size = UDim2.fromOffset(0, 30), AutomaticSize = Enum.AutomaticSize.X}, background)
+        local layout = new("UIListLayout", {FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8),
+            SortOrder = Enum.SortOrder.LayoutOrder, VerticalAlignment = Enum.VerticalAlignment.Center}, actions)
+        connect(layout:GetPropertyChangedSignal("AbsoluteContentSize"), function()
+            title.Size = UDim2.new(1, -40 - layout.AbsoluteContentSize.X / library.UIScale, 1, 0)
+        end)
+        control.Surface, control.Title, control.Actions, control.Caption = background, title, actions, caption
+        theme(function() background.BackgroundColor3 = Color3.fromHex(colors()[6]); title.TextColor3 = Color3.fromHex(colors()[3]) end)
+        connect(background.MouseEnter, function() animate(background, {BackgroundColor3 = Color3.fromHex(colors()[7])}) end)
+        connect(background.MouseLeave, function() animate(background, {BackgroundColor3 = Color3.fromHex(colors()[6])}) end)
+        return track(page, control)
     end
-    function ui:EndSettings(page) page.FrutySettings = nil end
-    function ui:Heading(page, caption) page:Section({Title = caption, TextSize = 16}) end
-    function ui:Bind(page, caption, read, write)
-        local control
+    local function smallButton(control, caption, width, order)
+        local button = new("TextButton", {Text = caption, TextSize = 11, Font = Enum.Font.GothamMedium,
+            AutoButtonColor = false, BorderSizePixel = 0, Size = UDim2.fromOffset(width, 28), LayoutOrder = order}, control.Actions)
+        round(button, 7)
+        theme(function()
+            if not button:GetAttribute("ColorSwatch") then button.BackgroundColor3 = Color3.fromHex(colors()[5]) end
+            button.TextColor3 = Color3.fromHex(colors()[3])
+        end)
+        return button
+    end
+    local function attachBind(control, read, write)
+        local button = smallButton(control, "—", 72, 20)
         local capture = {Write = write}
-        control = track(page, page:Button({Title = caption, Icon = "keyboard", Callback = callback(function()
-            ui.CapturingBind = capture; ui:Refresh()
-        end)}))
+        connect(button.Activated, function()
+            if ui.CapturingBind == capture then ui.CapturingBind = nil else ui.CapturingBind = capture end
+            ui:Refresh()
+        end)
         register(function()
             local value = read()
-            control:SetDesc(ui.CapturingBind == capture and "Press a key · Escape cancels · Backspace clears"
-                or (value and value ~= Enum.KeyCode.Unknown and value.Name or "Not assigned"))
+            local caption = ui.CapturingBind == capture and "…" or (value and value ~= Enum.KeyCode.Unknown and value.Name or "—")
+            if button.Text ~= caption then button.Text = caption end
         end)
-        ui:Refresh()
+        control.BindButton = button
+        return button
+    end
+    local function settingsFor(control, caption)
+        if control.Settings then return control.Settings end
+        local gear = smallButton(control, "", 28, 30)
+        local icon = library.Creator.Image("settings", "FrutySettingsGear", 0, window.Folder, "Icon", true)
+        icon.Size, icon.Position, icon.Parent = UDim2.fromOffset(16, 16), UDim2.fromOffset(6, 6), gear
+        local group = popup(gear, caption, 390, 370)
+        group.Controls = {}
+        control.Settings, control.Gear = group, gear
+        connect(gear.Activated, function() group:Open() end)
+        return group
+    end
+    function ui:BeginSettings(page, caption, owner)
+        local control = owner == false and false or owner or page.FrutyLast
+        if owner == false then control = nil end
+        if not control or not control.Actions then control = row(page, caption) end
+        page.FrutySettings = settingsFor(control, caption)
+    end
+    function ui:EndSettings(page) page.FrutySettings = nil end
+    function ui:Heading(page, caption)
+        page.FrutyLast = nil
+        page:Section({Title = caption, TextSize = 14})
+    end
+    function ui:Bind(page, caption, read, write)
+        local control = row(page, caption)
+        attachBind(control, read, write)
         return control
     end
     function ui:Toggle(page, caption, read, write, adjacent, binding, options)
-        local control = track(page, page:Toggle({Title = caption, Value = read(), Callback = callback(function(value)
-            write(value); ui:Refresh()
-        end)}))
-        register(function() control:Set(read(), false) end)
+        local control = row(page, caption)
+        local switch = new("TextButton", {Name = "Switch", Text = "", AutoButtonColor = false, BorderSizePixel = 0,
+            Size = UDim2.fromOffset(40, 22), LayoutOrder = 10}, control.Actions)
+        round(switch, 11)
+        local knob = new("Frame", {Name = "Thumb", BorderSizePixel = 0, BackgroundColor3 = Color3.new(1, 1, 1),
+            Size = UDim2.fromOffset(16, 16), Position = UDim2.fromOffset(3, 3)}, switch)
+        round(knob, 8)
+        local previous
+        local function refresh(immediate)
+            local value = read() == true
+            if previous == value and not immediate then return end
+            previous = value
+            local tint = value and accent or Color3.fromHex(colors()[5])
+            local position = UDim2.fromOffset(value and 21 or 3, 3)
+            if immediate then switch.BackgroundColor3, knob.Position = tint, position
+            else animate(switch, {BackgroundColor3 = tint}); animate(knob, {Position = position}) end
+        end
+        control.Callback = callback(function(value) write(value); ui:Refresh() end)
+        connect(switch.Activated, function() control.Callback(not read()) end)
+        connect(control.Surface.Activated, function() control.Callback(not read()) end)
+        register(refresh); theme(function() refresh(true) end)
         if options and options.Beta then
-            local title = control.ToggleFrame.UIElements.Title
+            local title = control.Title
             local badge = new("TextButton", {Name = "BetaInfo", Text = "BETA", TextSize = 10,
                 Font = Enum.Font.GothamBold, TextColor3 = accent, BackgroundTransparency = 0.85,
                 BackgroundColor3 = accent, BorderSizePixel = 0, AutoButtonColor = true,
-                Size = UDim2.fromOffset(42, 19), ZIndex = title.ZIndex + 2}, title)
+                Size = UDim2.fromOffset(42, 19), LayoutOrder = 0, ZIndex = title.ZIndex + 2}, control.Actions)
             new("UICorner", {CornerRadius = UDim.new(0, 5)}, badge)
             accentObjects[#accentObjects + 1] = badge
-            local function positionBadge()
-                title.Size = UDim2.new(1, -50, 0, 0)
-                badge.Position = UDim2.new(0, math.min(title.TextBounds.X, title.AbsoluteSize.X) + 8, 0, 0)
-            end
-            connect(title:GetPropertyChangedSignal("TextBounds"), positionBadge)
-            connect(title:GetPropertyChangedSignal("AbsoluteSize"), positionBadge)
             connect(badge.Activated, function() ui:Notify(caption .. " · Beta", options.Beta) end)
-            positionBadge()
         end
-        if adjacent or binding then
-            self:BeginSettings(page, caption .. " settings")
+        if binding then attachBind(control, binding.Read, binding.Write) end
+        if adjacent then
+            local previousGroup = page.FrutySettings
+            page.FrutySettings = settingsFor(control, caption .. " settings")
             if adjacent then self:Choice(page, "Target mode", adjacent.Read, adjacent.Write) end
-            if binding then self:Bind(page, "Keybind", binding.Read, binding.Write) end
-            self:EndSettings(page)
+            page.FrutySettings = previousGroup
         end
         return control
     end
     function ui:Choice(page, caption, read, advance)
-        local control = track(page, page:Button({Title = caption, Desc = tostring(read()), Icon = "chevrons-left-right",
-            Callback = callback(function() advance(); ui:Refresh() end)}))
-        register(function() control:SetDesc(tostring(read())) end)
+        local control = row(page, caption)
+        local value = smallButton(control, tostring(read()), 132, 10)
+        control.Callback = callback(function() advance(); ui:Refresh() end)
+        connect(value.Activated, control.Callback); connect(control.Surface.Activated, control.Callback)
+        register(function() local caption = tostring(read()); if value.Text ~= caption then value.Text = caption end end)
         return control
     end
     local numberRanges = {
@@ -347,10 +519,47 @@ return function()
         local control
         range = range or numberRanges[caption]
         if range then
-            control = track(page, page:Slider({Title = caption, Step = range[3], Width = 170,
-                Value = {Min = range[1], Max = range[2], Default = read()},
-                Callback = callback(write)}))
-            register(function() control:Set(read()) end)
+            control = row(page, caption)
+            local amount = smallButton(control, "", 48, 10)
+            local trackButton = new("TextButton", {Name = "Slider", Text = "", AutoButtonColor = false,
+                BackgroundTransparency = 1, Size = UDim2.fromOffset(100, 28), LayoutOrder = 20}, control.Actions)
+            local rail = new("Frame", {BorderSizePixel = 0, Position = UDim2.fromOffset(0, 12), Size = UDim2.new(1, 0, 0, 4)}, trackButton)
+            round(rail, 2)
+            local fill = new("Frame", {BorderSizePixel = 0, Size = UDim2.fromScale(0, 1)}, rail)
+            round(fill, 2)
+            local thumb = new("Frame", {BorderSizePixel = 0, BackgroundColor3 = Color3.new(1, 1, 1),
+                AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(1, 0.5), Size = UDim2.fromOffset(10, 10)}, fill)
+            round(thumb, 5)
+            theme(function() rail.BackgroundColor3, fill.BackgroundColor3 = Color3.fromHex(colors()[5]), accent end)
+            local previous, dragging, touch
+            local function refresh()
+                local value = read()
+                if value == previous then return end
+                previous = value
+                amount.Text = string.format("%.3f", value):gsub("0+$", ""):gsub("%.$", "")
+                fill.Size = UDim2.fromScale(math.clamp((value - range[1]) / (range[2] - range[1]), 0, 1), 1)
+            end
+            local function move(position)
+                if not dragging or not ui.Visible or (control.SettingsGroup and not control.SettingsGroup.Frame.Visible) then return end
+                local ratio = math.clamp((position.X - trackButton.AbsolutePosition.X) / math.max(trackButton.AbsoluteSize.X, 1), 0, 1)
+                local value = math.clamp(math.floor((range[1] + ratio * (range[2] - range[1])) / range[3] + 0.5) * range[3], range[1], range[2])
+                if value ~= read() then callback(write)(value); refresh() end
+            end
+            connect(trackButton.InputBegan, function(event)
+                if event.UserInputType == Enum.UserInputType.MouseButton1 or event.UserInputType == Enum.UserInputType.Touch then
+                    dragging, touch = true, event.UserInputType == Enum.UserInputType.Touch and event or nil
+                    move(event.Position)
+                end
+            end)
+            connect(Input.InputChanged, function(event)
+                if event == touch or (not touch and event.UserInputType == Enum.UserInputType.MouseMovement) then move(event.Position) end
+            end)
+            connect(Input.InputEnded, function(event)
+                if event == touch or event.UserInputType == Enum.UserInputType.MouseButton1 then dragging, touch = false, nil end
+            end)
+            connect(Input.WindowFocusReleased, function() dragging, touch = false, nil end)
+            control.Slider, control.ValueButton = trackButton, amount
+            register(refresh); refresh()
             return control
         end
         control = track(page, page:Input({Title = caption, Value = tostring(read()), Placeholder = "Number",
@@ -361,19 +570,105 @@ return function()
         end)
         return control
     end
-    function ui:RGB(page, read, write)
-        for index, channel in ipairs({"Red", "Green", "Blue"}) do
-            self:Number(page, "Custom accent · " .. channel, function() return read()[index] end,
-                function(value) write(index, value) end, {0, 255, 1})
+    function ui:Color(page, caption, read, write)
+        local control = row(page, caption)
+        local swatch = smallButton(control, "", 44, 10)
+        swatch:SetAttribute("ColorSwatch", true)
+        swatch.BackgroundColor3 = read()
+        local panel = popup(swatch, caption, 300, 345)
+        local canvas = new("Frame", {BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 275)}, panel.Body)
+        local hue, saturation, value, dragging, touch = 0, 0, 1, nil, nil
+        local field = new("TextButton", {Text = "", AutoButtonColor = false, BorderSizePixel = 0,
+            Size = UDim2.new(1, 0, 0, 168), ClipsDescendants = true}, canvas)
+        round(field, 8)
+        local white = new("Frame", {BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, Size = UDim2.fromScale(1, 1)}, field)
+        round(white, 8)
+        new("UIGradient", {Transparency = NumberSequence.new(0, 1)}, white)
+        local black = new("Frame", {BackgroundColor3 = Color3.new(0, 0, 0), BorderSizePixel = 0, Size = UDim2.fromScale(1, 1)}, field)
+        round(black, 8)
+        new("UIGradient", {Rotation = 90, Transparency = NumberSequence.new(1, 0)}, black)
+        local marker = new("Frame", {BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5),
+            Size = UDim2.fromOffset(10, 10), ZIndex = 3}, field)
+        round(marker, 5); new("UIStroke", {Color = Color3.new(1, 1, 1), Thickness = 2}, marker)
+        local spectrum = new("TextButton", {Text = "", AutoButtonColor = false, BorderSizePixel = 0,
+            BackgroundColor3 = Color3.new(1, 1, 1), Position = UDim2.fromOffset(0, 180), Size = UDim2.new(1, 0, 0, 14)}, canvas)
+        round(spectrum, 7)
+        local stops = {}
+        for index = 0, 6 do stops[#stops + 1] = ColorSequenceKeypoint.new(index / 6, Color3.fromHSV(index / 6, 1, 1)) end
+        new("UIGradient", {Color = ColorSequence.new(stops)}, spectrum)
+        local hueMarker = new("Frame", {BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0,
+            AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(3, 20), ZIndex = 3}, spectrum)
+        round(hueMarker, 2)
+        local preview = new("Frame", {BorderSizePixel = 0, Position = UDim2.fromOffset(0, 210), Size = UDim2.fromOffset(30, 28)}, canvas)
+        round(preview, 7)
+        local hex = text(canvas, "", 12)
+        hex.Position, hex.Size = UDim2.fromOffset(40, 210), UDim2.new(1, -40, 0, 28)
+        theme(function() hex.TextColor3 = Color3.fromHex(colors()[3]) end)
+        local apply = new("TextButton", {Text = "Apply color", TextSize = 12, Font = Enum.Font.GothamMedium,
+            BorderSizePixel = 0, Position = UDim2.fromOffset(0, 248), Size = UDim2.new(1, 0, 0, 28)}, canvas)
+        round(apply, 7)
+        theme(function() apply.BackgroundColor3, apply.TextColor3 = Color3.fromHex(colors()[5]), Color3.fromHex(colors()[3]) end)
+        local function update()
+            local color = Color3.fromHSV(hue, saturation, value)
+            field.BackgroundColor3, preview.BackgroundColor3 = Color3.fromHSV(hue, 1, 1), color
+            marker.Position, hueMarker.Position = UDim2.fromScale(saturation, 1 - value), UDim2.fromScale(hue, 0.5)
+            hex.Text = "#" .. string.upper(color:ToHex())
         end
+        local function move(position)
+            if activePopup ~= panel or not dragging then return end
+            local target = dragging == "hue" and spectrum or field
+            local p, s = target.AbsolutePosition, target.AbsoluteSize
+            local x = math.clamp((position.X - p.X) / math.max(s.X, 1), 0, 1)
+            if dragging == "hue" then hue = x
+            else saturation, value = x, 1 - math.clamp((position.Y - p.Y) / math.max(s.Y, 1), 0, 1) end
+            update()
+        end
+        for _, item in ipairs({{field, "field"}, {spectrum, "hue"}}) do
+            connect(item[1].InputBegan, function(event)
+                if event.UserInputType == Enum.UserInputType.MouseButton1 or event.UserInputType == Enum.UserInputType.Touch then
+                    dragging, touch = item[2], event.UserInputType == Enum.UserInputType.Touch and event or nil
+                    move(event.Position)
+                end
+            end)
+        end
+        connect(Input.InputChanged, function(event)
+            if event == touch or (not touch and event.UserInputType == Enum.UserInputType.MouseMovement) then move(event.Position) end
+        end)
+        connect(Input.InputEnded, function(event)
+            if event == touch or event.UserInputType == Enum.UserInputType.MouseButton1 then dragging, touch = nil, nil end
+        end)
+        connect(swatch.Activated, function() dragging, touch = nil, nil; hue, saturation, value = read():ToHSV(); update(); panel:Open() end)
+        connect(apply.Activated, function() callback(write)(Color3.fromHSV(hue, saturation, value)); closePopup(); ui:Refresh() end)
+        register(function() local color = read(); if swatch.BackgroundColor3 ~= color then swatch.BackgroundColor3 = color end end)
+        control.Swatch, control.ColorPanel, control.ApplyColor = swatch, panel, apply
+        return control
+    end
+    function ui:Styles(page, caption, read, write)
+        local control = row(page, caption)
+        local button = smallButton(control, read(), 100, 10)
+        local panel = popup(button, caption, 270, 330)
+        for index, name in ipairs(ui.ThemeNames) do
+            local sample = new("TextButton", {Text = "    " .. name, TextSize = 13, Font = Enum.Font.GothamMedium,
+                TextXAlignment = Enum.TextXAlignment.Left, BorderSizePixel = 0, LayoutOrder = index,
+                BackgroundColor3 = Color3.fromHex(themeColors[name][1]), TextColor3 = Color3.fromHex(themeColors[name][3]),
+                Size = UDim2.new(1, -4, 0, 44)}, panel.Body)
+            round(sample, 8)
+            new("UIStroke", {Color = Color3.fromHex(themeColors[name][5]), Thickness = 1}, sample)
+            connect(sample.Activated, function() callback(write)(name); closePopup(); ui:Refresh() end)
+        end
+        connect(button.Activated, function() panel:Open() end)
+        register(function() button.Text = read() end)
+        return control
     end
     function ui:Label(page, caption)
         local control = track(page, page:Paragraph({Title = caption}))
         return control.ParagraphFrame.UIElements.Title
     end
     function ui:Action(page, caption, fn, binding)
-        local control = track(page, page:Button({Title = caption, Callback = callback(fn)}))
-        if binding then self:Bind(page, caption .. " keybind", binding.Read, binding.Write) end
+        local control = row(page, caption)
+        control.Callback = callback(fn)
+        connect(control.Surface.Activated, control.Callback)
+        if binding then attachBind(control, binding.Read, binding.Write) end
         return control
     end
     function ui:Entry(page, caption, initial)
@@ -441,4 +736,4 @@ return function()
     -- Keep the framework's error reporting visible for UI callback failures.
     window.Debug = true
     return ui
-end, "2026.12.14.3-windui"
+end, "2026.12.14.4-popovers"
