@@ -416,7 +416,7 @@ return function()
         return button
     end
     local function attachBind(control, read, write)
-        local button = smallButton(control, "—", 72, 20)
+        local button = smallButton(control, "—", 72, 5)
         local capture = {Write = write}
         connect(button.Activated, function()
             if ui.CapturingBind == capture then ui.CapturingBind = nil else ui.CapturingBind = capture end
