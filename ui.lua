@@ -12,7 +12,7 @@ return function()
         Accent = Color3.fromRGB(141, 183, 166), Danger = Color3.fromRGB(215, 143, 143),
     }
     local tweens, pages, tabs, indicators, icons, themeBindings = {}, {}, {}, {}, {}, {}
-    local tabButtons = {}
+    local tabButtons, tabStrokes = {}, {}
     local activePage, dragInput, dragStart, windowStart
     local selectPage
     local bindTheme
@@ -76,7 +76,7 @@ return function()
     ui.Root = create("ScreenGui", {Name = "FrutyPrivate", IgnoreGuiInset = true, ResetOnSpawn = false,
         DisplayOrder = 80, ZIndexBehavior = Enum.ZIndexBehavior.Sibling}, Players.LocalPlayer:WaitForChild("PlayerGui"))
     local window = create("Frame", {Name = "Menu", ZIndex = 10,
-        Size = UDim2.fromOffset(600, 540), Position = UDim2.fromOffset(36, 100),
+        Size = UDim2.fromOffset(750, 500), Position = UDim2.fromOffset(36, 80),
         BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0}, ui.Root)
     corner(window, 12)
     local windowStroke = bindTheme(create("UIStroke", {Color = colors.Border, Thickness = 1}, window), "Color", "Border")
@@ -84,13 +84,13 @@ return function()
     local scale = create("UIScale", {Scale = 1}, window)
     local function fit()
         local camera = workspace.CurrentCamera
-        if camera then scale.Scale = math.min(1, math.max(0.3, math.min((camera.ViewportSize.X - 24) / 600, (camera.ViewportSize.Y - 24) / 540))) end
+        if camera then scale.Scale = math.min(1, math.max(0.3, math.min((camera.ViewportSize.X - 24) / 750, (camera.ViewportSize.Y - 24) / 500))) end
     end
     local themes = {
         Graphite = {Background = Color3.fromRGB(30, 36, 46), Glow = Color3.fromRGB(45, 58, 68), Surface = Color3.fromRGB(43, 51, 63),
             Hover = Color3.fromRGB(58, 70, 83), Border = Color3.fromRGB(88, 105, 120), Text = Color3.fromRGB(245, 248, 252), Muted = Color3.fromRGB(184, 199, 211), Accent = Color3.fromRGB(123, 214, 184), Danger = Color3.fromRGB(255, 153, 165)},
-        Violet = {Background = Color3.fromRGB(21, 17, 31), Glow = Color3.fromRGB(55, 38, 77), Surface = Color3.fromRGB(34, 28, 47),
-            Hover = Color3.fromRGB(48, 39, 65), Border = Color3.fromRGB(65, 53, 84), Text = Color3.fromRGB(239, 233, 249), Muted = Color3.fromRGB(168, 156, 188), Accent = Color3.fromRGB(190, 145, 255), Danger = Color3.fromRGB(244, 130, 158)},
+        Violet = {Background = Color3.fromRGB(17, 16, 21), Glow = Color3.fromRGB(43, 36, 55), Surface = Color3.fromRGB(25, 22, 31),
+            Hover = Color3.fromRGB(38, 32, 48), Border = Color3.fromRGB(65, 57, 76), Text = Color3.fromRGB(239, 234, 247), Muted = Color3.fromRGB(143, 133, 159), Accent = Color3.fromRGB(167, 139, 250), Danger = Color3.fromRGB(244, 130, 158)},
         Glacier = {Background = Color3.fromRGB(14, 24, 31), Glow = Color3.fromRGB(27, 58, 68), Surface = Color3.fromRGB(23, 37, 44),
             Hover = Color3.fromRGB(33, 54, 62), Border = Color3.fromRGB(43, 69, 77), Text = Color3.fromRGB(226, 242, 244), Muted = Color3.fromRGB(137, 169, 175), Accent = Color3.fromRGB(96, 219, 215), Danger = Color3.fromRGB(239, 132, 143)},
         Ember = {Background = Color3.fromRGB(29, 20, 18), Glow = Color3.fromRGB(73, 42, 31), Surface = Color3.fromRGB(42, 29, 25),
@@ -100,13 +100,13 @@ return function()
         Surface = Color3.fromRGB(250, 252, 255), Hover = Color3.fromRGB(207, 221, 231), Border = Color3.fromRGB(151, 171, 187),
         Text = Color3.fromRGB(26, 42, 56), Muted = Color3.fromRGB(70, 91, 109), Accent = Color3.fromRGB(24, 126, 111), Danger = Color3.fromRGB(180, 48, 72)}
     for name, theme in pairs(themes) do
-        if name ~= "Pearl" then
+        if name ~= "Pearl" and name ~= "Violet" then
             theme.Text = Color3.fromRGB(250, 251, 255)
             theme.Muted = Color3.fromRGB(208, 215, 226)
         end
     end
-    ui.ThemeNames = {"Graphite", "Violet", "Glacier", "Ember", "Pearl"}
-    ui.Theme = "Graphite"
+    ui.ThemeNames = {"Violet", "Graphite", "Glacier", "Ember", "Pearl"}
+    ui.Theme = "Violet"
     function ui:SetTheme(name)
         local selected = themes[name]
         if not selected then return false end
@@ -153,22 +153,27 @@ return function()
     end
     connect(workspace:GetPropertyChangedSignal("CurrentCamera"), watchCamera)
     watchCamera()
-    local header = create("Frame", {Size = UDim2.new(1, 0, 0, 62), BackgroundTransparency = 1, Active = true}, window)
-    local title = text(header, "Fruty Private", 19)
+    local header = create("Frame", {Size = UDim2.new(1, 0, 0, 48), BackgroundTransparency = 1, Active = true}, window)
+    local title = text(header, "Fruty Private", 17)
     title.Font = Enum.Font.GothamBold
-    title.Position, title.Size = UDim2.fromOffset(22, 19), UDim2.fromOffset(300, 25)
-    create("Frame", {Position = UDim2.fromOffset(18, 61), Size = UDim2.new(1, -36, 0, 1),
+    title.Position, title.Size = UDim2.fromOffset(20, 12), UDim2.fromOffset(300, 24)
+    create("Frame", {Position = UDim2.fromOffset(16, 47), Size = UDim2.new(1, -32, 0, 1),
         BackgroundColor3 = colors.Border, BorderSizePixel = 0}, window)
     local hide = button(header, "−")
-    hide.Position, hide.Size = UDim2.new(1, -49, 0, 18), UDim2.fromOffset(28, 28)
-    local nav = create("Frame", {Position = UDim2.fromOffset(14, 72), Size = UDim2.new(0, 126, 1, -155), BackgroundTransparency = 1}, window)
-    create("Frame", {Position = UDim2.fromOffset(145, 80), Size = UDim2.new(0, 1, 1, -102),
+    hide.Position, hide.Size = UDim2.new(1, -44, 0, 10), UDim2.fromOffset(28, 28)
+    local nav = create("ScrollingFrame", {Position = UDim2.fromOffset(14, 60), Size = UDim2.new(0, 151, 1, -140),
+        BackgroundTransparency = 1, BorderSizePixel = 0, CanvasSize = UDim2.new(),
+        AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollingDirection = Enum.ScrollingDirection.Y,
+        ScrollBarThickness = 0}, window)
+    create("UIPadding", {PaddingLeft = UDim.new(0, 1), PaddingRight = UDim.new(0, 1),
+        PaddingTop = UDim.new(0, 1), PaddingBottom = UDim.new(0, 1)}, nav)
+    create("Frame", {Position = UDim2.fromOffset(177, 60), Size = UDim2.new(0, 1, 1, -76),
         BackgroundColor3 = colors.Border, BackgroundTransparency = 0.4, BorderSizePixel = 0}, window)
     create("UIListLayout", {Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder}, nav)
-    local body = create("Frame", {Position = UDim2.fromOffset(156, 72), Size = UDim2.new(1, -174, 1, -90), BackgroundTransparency = 1}, window)
-    create("Frame", {Position = UDim2.new(0, 14, 1, -72), Size = UDim2.new(0, 126, 0, 1),
+    local body = create("Frame", {Position = UDim2.fromOffset(192, 60), Size = UDim2.new(1, -208, 1, -76), BackgroundTransparency = 1}, window)
+    create("Frame", {Position = UDim2.new(0, 14, 1, -72), Size = UDim2.new(0, 151, 0, 1),
         BackgroundColor3 = colors.Border, BackgroundTransparency = 0.25, BorderSizePixel = 0}, window)
-    local profile = create("Frame", {Position = UDim2.new(0, 14, 1, -64), Size = UDim2.new(0, 126, 0, 52),
+    local profile = create("Frame", {Position = UDim2.new(0, 14, 1, -64), Size = UDim2.new(0, 151, 0, 52),
         BackgroundTransparency = 1}, window)
     local avatarLocal = false
     local avatar = create("ImageLabel", {Position = UDim2.fromOffset(2, 4), Size = UDim2.fromOffset(38, 38),
@@ -337,6 +342,8 @@ return function()
             page.Visible = pageName == name
             tabs[pageName].TextColor3 = pageName == name and colors.Text or colors.Muted
             animate(tabButtons[pageName], {BackgroundColor3 = pageName == name and colors.Hover or colors.Surface})
+            tabStrokes[pageName].Color = colors.Accent
+            animate(tabStrokes[pageName], {Transparency = pageName == name and 0.65 or 1})
             local tint = pageName == name and colors.Accent or colors.Muted
             for _, shape in ipairs(icons[pageName]:GetDescendants()) do
                 if shape:IsA("UIStroke") then shape.Color = tint
@@ -357,13 +364,14 @@ return function()
         create("UIListLayout", {Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder}, page)
         local tab = button(nav, "", true)
         tabButtons[name] = tab
-        tab.Size = UDim2.new(1, 0, 0, 35)
+        tab.Size = UDim2.new(1, 0, 0, 38)
+        tabStrokes[name] = create("UIStroke", {Color = colors.Accent, Thickness = 1, Transparency = 1}, tab)
         connect(tab.MouseEnter, function() animate(tab, {BackgroundColor3 = colors.Hover}) end)
         connect(tab.MouseLeave, function() animate(tab, {BackgroundColor3 = activePage == name and colors.Hover or colors.Surface}) end)
         tab.LayoutOrder = #nav:GetChildren()
         local caption = text(tab, name, 13)
         caption.Position, caption.Size = UDim2.fromOffset(39, 0), UDim2.new(1, -43, 1, 0)
-        local icon = create("Frame", {BackgroundTransparency = 1, Position = UDim2.fromOffset(9, 5), Size = UDim2.fromOffset(24, 24)}, tab)
+        local icon = create("Frame", {BackgroundTransparency = 1, Position = UDim2.fromOffset(9, 7), Size = UDim2.fromOffset(24, 24)}, tab)
         icons[name] = icon
         local function line(x, y, width, rotation, height)
             create("Frame", {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(x, y),
@@ -384,7 +392,7 @@ return function()
         end
         if customIcon then
             icon:Destroy()
-            icon = create("ImageLabel", {Position = UDim2.fromOffset(9, 5), Size = UDim2.fromOffset(24, 24),
+            icon = create("ImageLabel", {Position = UDim2.fromOffset(9, 7), Size = UDim2.fromOffset(24, 24),
                 BackgroundTransparency = 1, Image = customIcon, ImageColor3 = colors.Muted}, tab)
             icons[name] = icon
         elseif name == "Aim" then
@@ -461,10 +469,10 @@ return function()
         return label
     end
     local function row(page, caption)
-        local frame = create("Frame", {Size = UDim2.new(1, 0, 0, 43), BackgroundColor3 = colors.Surface, BorderSizePixel = 0,
+        local frame = create("Frame", {Size = UDim2.new(1, 0, 0, 48), BackgroundColor3 = colors.Surface, BorderSizePixel = 0,
             LayoutOrder = #page:GetChildren()}, page)
         corner(frame, 8)
-        create("UIStroke", {Color = colors.Border, Transparency = 0.3, Thickness = 1}, frame)
+        create("UIStroke", {Color = colors.Border, Transparency = 0.55, Thickness = 1}, frame)
         local label = text(frame, caption)
         label.Position, label.Size = UDim2.fromOffset(12, 0), UDim2.new(1, -148, 1, 0)
         return frame, label
@@ -473,12 +481,30 @@ return function()
         table.insert(ui.Controls, refresh)
         refresh()
     end
-    function ui:Toggle(page, caption, read, write, adjacent, binding)
+    function ui:Toggle(page, caption, read, write, adjacent, binding, options)
         local frame, label = row(page, caption)
         local occupied = adjacent and (binding and 180 or 130) or (binding and 98 or 54)
         label.Size = UDim2.new(1, -occupied - 8, 1, 0)
         local hitbox = create("TextButton", {Size = UDim2.new(1, -occupied, 1, 0),
             BackgroundTransparency = 1, Text = "", AutoButtonColor = false, ZIndex = 2}, frame)
+        if options and type(options.Beta) == "string" then
+            label.Size = UDim2.new(1, -occupied - 74, 1, 0)
+            label.TextTruncate = Enum.TextTruncate.AtEnd
+            local badge = button(frame, "BETA")
+            badge.Name, badge.ZIndex = "BetaInfo", 3
+            badge.Size = UDim2.fromOffset(44, 20)
+            badge.TextSize, badge.Font = 10, Enum.Font.GothamBold
+            bindTheme(badge, "TextColor3", "Accent")
+            badge.TextColor3 = colors.Accent
+            bindTheme(create("UIStroke", {Color = colors.Accent, Thickness = 1, Transparency = 0.65}, badge), "Color", "Accent")
+            local function placeBadge()
+                badge.Position = UDim2.new(0, 20 + math.min(label.TextBounds.X, label.AbsoluteSize.X), 0.5, -10)
+            end
+            connect(label:GetPropertyChangedSignal("TextBounds"), placeBadge)
+            connect(label:GetPropertyChangedSignal("AbsoluteSize"), placeBadge)
+            connect(badge.Activated, function() self:Notify(caption .. " · Beta", options.Beta) end)
+            placeBadge()
+        end
         local track = button(frame, "", true)
         track.ZIndex = 2
         track.Size = UDim2.fromOffset(34, 20)
@@ -671,4 +697,4 @@ return function()
     end
     ui:SetTheme(ui.Theme)
     return ui
-end, "2026.12.12.11"
+end, "2026.12.14.2"
