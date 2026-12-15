@@ -80,7 +80,10 @@ local function prepareSource(source)
     source, properties = source:gsub('([%a_][%w_%.]*:GetPropertyChangedSignal"[^"]+"):Connect%(',
         "__FrutyScope.Connect(%1,")
     source, simple = source:gsub("([%a_][%w_%.]*):Connect%(", "__FrutyScope.Connect(%1,")
-    if icons ~= 6 or properties ~= 4 or simple ~= 21 or source:find(":Connect%(") then
+    -- Fruty owns the window's initial state; the pinned build's detached auto-open thread races Close().
+    local autoOpen
+    source, autoOpen = source:gsub("task%.spawn%(function%(%s*aw:Open%(%s*end%)", "")
+    if icons ~= 6 or properties ~= 4 or simple ~= 21 or autoOpen ~= 1 or source:find(":Connect%(") then
         error("WINDUI_BUNDLE_LAYOUT_CHANGED", 0)
     end
     return "return function(__FrutyScope)\nlocal Instance = __FrutyScope.Instance\nlocal task = __FrutyScope.Task\n"
@@ -162,8 +165,10 @@ return function()
     end
     function ui:SetVisible(value)
         if not self.Alive then return end
-        self.Visible = value == true
-        if self.Visible then window:Open() else window:Close() end
+        value = value == true
+        if self.Visible == value then return end
+        self.Visible = value
+        if value then window:Open() else window:Close() end
     end
     function ui:IsPointerOver()
         if not self.Alive or not self.Visible then return false end
@@ -229,6 +234,8 @@ return function()
             if closePopup then closePopup() end
             for _, control in ipairs(dropdowns) do if control.Opened then control:Close() end end
         end)
+        -- Menu starts closed; the bind opens it. Upstream auto-open is stripped in prepareSource.
+        window:Close()
         window.Destroy = function() ui:Destroy() end
         -- Overlays remain visible when only the menu is minimized.
         ui.Root = new("ScreenGui", {Name = "FrutyPrivateOverlays", IgnoreGuiInset = true,
@@ -262,7 +269,13 @@ return function()
                 end
             end
             if not processed and not Input:GetFocusedTextBox() and event.KeyCode == ui.MenuBind then
-                ui:SetVisible(not ui.Visible)
+                if window.Closed ~= false then
+                    ui.Visible = true
+                    window:Open()
+                else
+                    ui.Visible = false
+                    window:Close()
+                end
             end
         end)
         connect(Input.WindowFocusReleased, function() ui.CapturingBind = nil; ui:Refresh() end)
@@ -748,4 +761,4 @@ return function()
     -- Keep the framework's error reporting visible for UI callback failures.
     window.Debug = true
     return ui
-end, "2026.12.14.4-11111"
+end, "2026.12.15.1-fruty"
