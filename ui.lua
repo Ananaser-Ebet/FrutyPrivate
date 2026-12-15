@@ -736,4 +736,4 @@ return function()
     -- Keep the framework's error reporting visible for UI callback failures.
     window.Debug = true
     return ui
-end, "2026.12.14.4-popovers"
+end, "2026.12.14.5"
