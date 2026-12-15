@@ -82,7 +82,7 @@ local function prepareSource(source)
     source, simple = source:gsub("([%a_][%w_%.]*):Connect%(", "__FrutyScope.Connect(%1,")
     -- Fruty owns the window's initial state; the pinned build's detached auto-open thread races Close().
     local autoOpen
-    source, autoOpen = source:gsub("task%.spawn%(function%(%s*aw:Open%(%s*end%)", "")
+    source, autoOpen = source:gsub("task%.spawn%(function[(][)]%s*aw:Open[(][)]%s*end[)]", "")
     if icons ~= 6 or properties ~= 4 or simple ~= 21 or autoOpen ~= 1 or source:find(":Connect%(") then
         error("WINDUI_BUNDLE_LAYOUT_CHANGED", 0)
     end
