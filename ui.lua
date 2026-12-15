@@ -671,6 +671,18 @@ return function()
         if binding then attachBind(control, binding.Read, binding.Write) end
         return control
     end
+    function ui:CompactPlayerRow(page, caption, read, toggle)
+        local control = row(page, caption)
+        local button = smallButton(control, "", 72, 10)
+        local function refresh() button.Text = read() and "FRIEND" or "ADD" end
+        connect(button.Activated, function() toggle(); refresh() end)
+        connect(control.Surface.InputBegan, function(event)
+            if event.UserInputType == Enum.UserInputType.MouseButton3 then toggle(); refresh() end
+        end)
+        register(refresh)
+        refresh()
+        return control
+    end
     function ui:Entry(page, caption, initial)
         local control = track(page, page:Input({Title = caption, Placeholder = caption, Value = initial or ""}))
         -- Return the live TextBox: callers read and clear .Text directly.
@@ -736,4 +748,4 @@ return function()
     -- Keep the framework's error reporting visible for UI callback failures.
     window.Debug = true
     return ui
-end, "2026.12.14.5"
+end, "2026.12.14.4-11111"
