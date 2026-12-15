@@ -163,6 +163,13 @@ return function()
                 Icon = failed and "circle-alert" or "info"})
         end
     end
+    function ui:Icon(name, parent, size)
+        if not library or not library.Creator or not window then return nil end
+        local ok, image = pcall(library.Creator.Image, name, "FrutyIcon" .. name, 0, window.Folder, "Icon", true)
+        if not ok or typeof(image) ~= "Instance" then return nil end
+        image.Size, image.Position, image.Parent = UDim2.fromOffset(size, size), UDim2.fromOffset(0, 0), parent
+        return image
+    end
     function ui:SetVisible(value)
         if not self.Alive then return end
         value = value == true
@@ -761,4 +768,4 @@ return function()
     -- Keep the framework's error reporting visible for UI callback failures.
     window.Debug = true
     return ui
-end, "2026.12.15.1-fruty"
+end, "2026.12.15.2-fruty"
