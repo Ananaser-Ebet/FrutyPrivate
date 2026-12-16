@@ -1,5 +1,3 @@
--- WindUI 1.6.66, pinned to the same revision as message (3).txt.
--- The adapter preserves Fruty's settings API; the library owns the actual UI.
 local WINDUI_COMMIT = "d2c9bac5f96f997418d680d19cb759892542e492"
 local ICONS_COMMIT = "46d30c19ba7bc601d6ec794a48dc3a89568b1eec"
 local WINDUI_URL = "https://raw.githubusercontent.com/Footagesus/WindUI/" .. WINDUI_COMMIT .. "/dist/main.lua"
@@ -80,7 +78,6 @@ local function prepareSource(source)
     source, properties = source:gsub('([%a_][%w_%.]*:GetPropertyChangedSignal"[^"]+"):Connect%(',
         "__FrutyScope.Connect(%1,")
     source, simple = source:gsub("([%a_][%w_%.]*):Connect%(", "__FrutyScope.Connect(%1,")
-    -- Fruty owns the window's initial state; the pinned build's detached auto-open thread races Close().
     local autoOpen
     source, autoOpen = source:gsub("task%.spawn%(function[(][)]%s*aw:Open[(][)]%s*end[)]", "")
     if icons ~= 6 or properties ~= 4 or simple ~= 21 or autoOpen ~= 1 or source:find(":Connect%(") then
@@ -232,7 +229,6 @@ return function()
             OpenButton = {Enabled = false}, User = {Enabled = false, Anonymous = true}})
         if not window then error("WINDUI_WINDOW_FAILED", 0) end
         ui.Window = window
-        -- Fruty owns keyboard capture; the upstream ToggleKey handler is unused.
         window:SetToggleKey(nil)
         window:DisableTopbarButtons({"Close", "Fullscreen"})
         window:OnOpen(function() ui.Visible = true end)
@@ -241,10 +237,8 @@ return function()
             if closePopup then closePopup() end
             for _, control in ipairs(dropdowns) do if control.Opened then control:Close() end end
         end)
-        -- Menu starts closed; the bind opens it. Upstream auto-open is stripped in prepareSource.
         window:Close()
         window.Destroy = function() ui:Destroy() end
-        -- Overlays remain visible when only the menu is minimized.
         ui.Root = new("ScreenGui", {Name = "FrutyPrivateOverlays", IgnoreGuiInset = true,
             ResetOnSpawn = false, DisplayOrder = 79, ZIndexBehavior = Enum.ZIndexBehavior.Sibling}, library.ScreenGui.Parent)
         library.ScreenGui.DisplayOrder = 80
@@ -351,7 +345,6 @@ return function()
         end
         return result
     end
-    -- Reserve a footer below the scrolling navigation, using only supplied identity data.
     window.UIElements.SideBarContainer.Size = UDim2.new(0, 165, 1, -132)
     local footer = new("Frame", {Name = "Identity", BackgroundTransparency = 1, BorderSizePixel = 0,
         Position = UDim2.new(0, 10, 1, -78), Size = UDim2.fromOffset(145, 64)}, window.UIElements.Main.Main)
@@ -732,8 +725,6 @@ return function()
             if not table.find(items, selected) then selected = items[1] end
             local values = displayValues(items)
             self.Value = selected
-            -- With Callback=nil the pinned library schedules the callback-free
-            -- branch, instead of a closure that reads control.Callback later.
             local savedCallback = control.Callback
             control.Callback = nil
             local refreshed, message = pcall(function()
@@ -765,7 +756,6 @@ return function()
         connect(Players.PlayerAdded, refresh); connect(Players.PlayerRemoving, refresh)
         return dropdown
     end
-    -- Keep the framework's error reporting visible for UI callback failures.
     window.Debug = true
     return ui
-end, "2026.12.15.2-fruty"
+end, "2026.12.15.2-fruty1"
