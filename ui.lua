@@ -794,7 +794,7 @@ return function()
         connect(Players.PlayerAdded, refresh); connect(Players.PlayerRemoving, refresh)
         return dropdown
     end
-    -- Fixed, always-on branding. Values are measured locally; no user configuration is accepted.
+    -- Fixed, always-on branding. Only the measured FPS and ping islands can be hidden.
     function ui:CreateWatermark()
         if self.Watermark then return self.Watermark end
         local RGB, white = Color3.fromRGB, Color3.new(1, 1, 1)
@@ -838,6 +838,7 @@ return function()
         local root = frame(ui.Root, "FrutyWatermark", 0, 18, 452, 48, white, 1, 10)
         local scale = new("UIScale", {Scale = 1}, root)
         local panels = {}
+        local statsVisible = {Performance = true, Network = true}
         local function panel(name, x, panelWidth, first, last, delay)
             local holder = frame(root, name .. "Holder", x, 0, panelWidth, 48, white, 1, 2)
             local entrance = frame(holder, "Entrance", 0, -8, panelWidth, 48, white, 1, 2)
@@ -855,7 +856,7 @@ return function()
             local topGradient = gradient(top, {first, RGB(205, 194, 204), last})
             topGradient.Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0, 1),
                 NumberSequenceKeypoint.new(0.5, 0.4), NumberSequenceKeypoint.new(1, 1)})
-            local data = {Main = main}
+            local data = {Holder = holder, Width = panelWidth, Kind = name, Main = main}
             local function hover(value)
                 tween(outline, 0.25, {Transparency = value and 0.43 or 0.64})
             end
@@ -931,19 +932,39 @@ return function()
         end
         local function reflow()
             local viewport = ui.Root.AbsoluteSize
-            local targetScale = math.min(1, math.max(0.01, (viewport.X - 36) / 452))
+            local x = 0
+            for index, data in ipairs(panels) do
+                local visible = index == 1 or statsVisible[data.Kind] == true
+                data.Holder.Visible = visible
+                if visible then
+                    data.Holder.Position = UDim2.fromOffset(x, 0)
+                    x = x + data.Width + 10
+                end
+            end
+            local width = math.max(204, x - 10)
+            root.Size = UDim2.fromOffset(width, 48)
+            local targetScale = math.min(1, math.max(0.01, (viewport.X - 36) / width))
             scale.Scale = targetScale
             -- Fixed top-right placement, with an 18 px margin at normal viewport sizes.
-            root.Position = UDim2.fromOffset(math.max(0, viewport.X - 452 * targetScale - 18),
+            root.Position = UDim2.fromOffset(math.max(0, viewport.X - width * targetScale - 18),
                 math.min(18, math.max(0, viewport.Y - 48 * targetScale - 6)))
         end
         local mark = {}
+        function mark:SetStatsVisible(name, value)
+            if name ~= "Performance" and name ~= "Network" then return false end
+            statsVisible[name] = value == true
+            reflow()
+            return true
+        end
+        function mark:IsStatsVisible(name)
+            return statsVisible[name] == true
+        end
         function mark:IsPointerOver()
             if not ui.Alive or not root.Visible then return false end
             local pointer = Input:GetMouseLocation()
             for _, data in ipairs(panels) do
                 local p, s = data.Main.AbsolutePosition, data.Main.AbsoluteSize
-                if pointer.X >= p.X and pointer.Y >= p.Y and pointer.X <= p.X + s.X and pointer.Y <= p.Y + s.Y then return true end
+                if data.Holder.Visible and pointer.X >= p.X and pointer.Y >= p.Y and pointer.X <= p.X + s.X and pointer.Y <= p.Y + s.Y then return true end
             end
             return false
         end
@@ -983,4 +1004,4 @@ return function()
     -- Keep the framework's error reporting visible for UI callback failures.
     window.Debug = true
     return ui
-end, "2026.12.20.2-midnight-rose"
+end, "2026.12.20.3-midnight-rose"
