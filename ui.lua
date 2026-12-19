@@ -798,8 +798,8 @@ return function()
     function ui:CreateWatermark()
         if self.Watermark then return self.Watermark end
         local RGB, white = Color3.fromRGB, Color3.new(1, 1, 1)
-        local rose, pink, lavender, purple = RGB(255, 114, 174), RGB(255, 164, 205), RGB(195, 151, 255), RGB(157, 107, 255)
-        local muted, ink = RGB(166, 159, 184), RGB(43, 20, 53)
+        local rose, pink, lavender, purple = RGB(194, 143, 164), RGB(207, 171, 186), RGB(170, 161, 192), RGB(139, 128, 163)
+        local muted, ink = RGB(148, 147, 159), RGB(36, 30, 40)
         local function frame(parent, name, x, y, w, h, color, transparency, z)
             return new("Frame", {Name = name, Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w, h),
                 BackgroundColor3 = color or white, BackgroundTransparency = transparency or 0,
@@ -835,94 +835,68 @@ return function()
         local function tween(object, duration, properties)
             return scope:Tween(object, TweenInfo.new(duration, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), properties)
         end
-        local root = frame(ui.Root, "FrutyWatermark", 26, 26, 452, 48, white, 1, 10)
+        local root = frame(ui.Root, "FrutyWatermark", 0, 18, 452, 48, white, 1, 10)
         local scale = new("UIScale", {Scale = 1}, root)
         local panels = {}
-        local function glowAlpha(index, hovered)
-            return math.clamp(1 - ((hovered and 0.18 or 0.09) - index * (hovered and 0.031 or 0.015)), 0, 1)
-        end
         local function panel(name, x, panelWidth, first, last, delay)
             local holder = frame(root, name .. "Holder", x, 0, panelWidth, 48, white, 1, 2)
-            local entrance = frame(holder, "Entrance", 0, -150, panelWidth, 48, white, 1, 2)
-            local glows = {}
-            for index = 1, 5 do
+            local entrance = frame(holder, "Entrance", 0, -8, panelWidth, 48, white, 1, 2)
+            for index = 1, 3 do
                 local shadow = frame(entrance, "Shadow", -index, 3 - index, panelWidth + index * 2, 48 + index * 2, white, 1, 1)
-                round(shadow, 13 + index); stroke(shadow, RGB(4, 3, 9), 0.83 + index * 0.029, 1.4)
-                local ambient = frame(entrance, "Ambient", -index, -index, panelWidth + index * 2, 48 + index * 2, white, 1, 2)
-                round(ambient, 13 + index)
-                glows[index] = stroke(ambient, white, glowAlpha(index, false), 1.25)
-                gradient(glows[index], {first, last}, 12)
+                round(shadow, 10 + index); stroke(shadow, RGB(4, 4, 7), 0.88 + index * 0.025)
             end
             local main = frame(entrance, name, 0, 0, panelWidth, 48, white, 0, 5)
             main.Active = true
-            round(main, 13)
-            gradient(main, {RGB(37, 29, 43), RGB(27, 24, 35), RGB(22, 21, 30), RGB(29, 25, 40)}, 18)
-            local outline = stroke(main, white, 0.34, 1.15)
-            local border = gradient(outline, {first, RGB(124, 85, 130), RGB(72, 63, 91), last, first}, 15)
-            local top = frame(main, "TopHighlight", 14, 0, panelWidth - 28, 1, white, 0.08, 6)
-            local topGradient = gradient(top, {first, RGB(255, 226, 244), last})
+            round(main, 10)
+            gradient(main, {RGB(28, 27, 33), RGB(20, 20, 25)}, 90)
+            local outline = stroke(main, white, 0.64, 1)
+            gradient(outline, {RGB(104, 92, 106), RGB(57, 56, 66), RGB(80, 75, 91)}, 25)
+            local top = frame(main, "TopHighlight", 14, 0, panelWidth - 28, 1, white, 0.66, 6)
+            local topGradient = gradient(top, {first, RGB(205, 194, 204), last})
             topGradient.Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0, 1),
-                NumberSequenceKeypoint.new(0.25, 0.65), NumberSequenceKeypoint.new(0.5, 0.1),
-                NumberSequenceKeypoint.new(0.75, 0.65), NumberSequenceKeypoint.new(1, 1)})
-            local bottom = frame(main, "BottomHighlight", 15, 47, panelWidth - 30, 1, white, 0.25, 6)
-            local bottomGradient = gradient(bottom, {first, last})
-            bottomGradient.Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0, 1),
-                NumberSequenceKeypoint.new(0.5, 0.16), NumberSequenceKeypoint.new(1, 1)})
-            local data = {Main = main, Border = border, Top = topGradient, Bottom = bottomGradient}
+                NumberSequenceKeypoint.new(0.5, 0.4), NumberSequenceKeypoint.new(1, 1)})
+            local data = {Main = main}
             local function hover(value)
-                tween(outline, 0.35, {Transparency = value and 0.07 or 0.34})
-                tween(top, 0.35, {BackgroundTransparency = value and 0 or 0.08})
-                for index, glow in ipairs(glows) do tween(glow, 0.4, {Transparency = glowAlpha(index, value)}) end
+                tween(outline, 0.25, {Transparency = value and 0.43 or 0.64})
             end
             connect(main.MouseEnter, function() hover(true) end)
             connect(main.MouseLeave, function() hover(false) end)
-            scope.Task.delay(delay, function() tween(entrance, 1.1, {Position = UDim2.fromOffset(0, 0)}) end)
+            scope.Task.delay(delay, function() tween(entrance, 0.4, {Position = UDim2.fromOffset(0, 0)}) end)
             panels[#panels + 1] = data
             return data
         end
         local brandPanel = panel("Brand", 0, 204, rose, lavender, 0)
         local fpsPanel = panel("Performance", 214, 116, pink, purple, 0.11)
-        local pingPanel = panel("Network", 340, 112, lavender, RGB(137, 111, 255), 0.22)
+        local pingPanel = panel("Network", 340, 112, lavender, purple, 0.16)
         local brandMain = brandPanel.Main
-        local logoAmbient = frame(brandMain, "LogoAmbient", 5, 5, 38, 38, rose, 0.89, 7)
-        round(logoAmbient, 12)
         local logo = frame(brandMain, "FP", 7, 7, 34, 34, white, 0, 10)
         round(logo, 10)
-        local logoGradient = gradient(logo, {RGB(255, 220, 231), RGB(255, 159, 198), RGB(225, 149, 255), RGB(168, 125, 255)}, 45)
-        local logoOutline = stroke(logo, RGB(255, 228, 245), 0.32)
+        gradient(logo, {RGB(210, 179, 191), RGB(164, 151, 180)}, 45)
+        local logoOutline = stroke(logo, RGB(225, 207, 218), 0.7)
         local symbol = frame(logo, "Monogram", 0, 0, 34, 34, white, 1, 11)
         for _, segment in ipairs({{6, 25, 6, 9}, {6, 9, 14, 9}, {6, 16, 12, 16}, {19, 25, 19, 9},
             {19, 9, 25, 9}, {25, 9, 28, 11}, {28, 11, 28, 15}, {28, 15, 25, 18}, {25, 18, 19, 18}}) do
             path(symbol, segment[1], segment[2], segment[3], segment[4], 3, ink)
         end
-        local signature = frame(symbol, "Signature", 25, 23, 3, 3, RGB(106, 51, 137), 0, 16)
+        local signature = frame(symbol, "Signature", 25, 23, 3, 3, RGB(92, 67, 91), 0, 16)
         round(signature, 100)
-        local shine = frame(logo, "Shimmer", 0, 0, 34, 34, white, 0, 18)
-        round(shine, 10)
-        local shineGradient = new("UIGradient", {Rotation = 24, Offset = Vector2.new(-1.5, 0),
-            Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.35, 1),
-                NumberSequenceKeypoint.new(0.5, 0.64), NumberSequenceKeypoint.new(0.65, 1), NumberSequenceKeypoint.new(1, 1)})}, shine)
-        local brand = label(brandMain, "Fruty", 48, 0, 62, 48, 22, white, true)
-        local brandGradient = gradient(brand, {RGB(255, 246, 250), RGB(255, 193, 222), RGB(238, 183, 255), RGB(209, 171, 255)})
+        label(brandMain, "Fruty", 48, 0, 62, 48, 21, RGB(235, 232, 238), true)
         local divider = frame(brandMain, "Separator", 116, 12, 1, 24, white, 0.72, 10)
         new("UIGradient", {Rotation = 90, Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0, 1),
             NumberSequenceKeypoint.new(0.5, 0), NumberSequenceKeypoint.new(1, 1)})}, divider)
-        local badge = frame(brandMain, "Private", 126, 12, 68, 24, white, 0.84, 10)
-        round(badge, 8); gradient(badge, {rose, purple}, 20)
-        local badgeStroke = stroke(badge, white, 0.52)
-        gradient(badgeStroke, {rose, lavender})
-        gradient(label(badge, "PRIVATE", 0, 0, 68, 24, 11, white, true), {RGB(255, 190, 220), RGB(233, 199, 255)})
+        local badge = frame(brandMain, "Private", 126, 12, 68, 24, RGB(45, 37, 46), 0, 10)
+        round(badge, 6)
+        stroke(badge, RGB(111, 89, 111), 0.68)
+        label(badge, "PRIVATE", 0, 0, 68, 24, 10, RGB(201, 178, 196), true)
         local function brandHover(value)
-            tween(badge, 0.4, {BackgroundTransparency = value and 0.72 or 0.84})
-            tween(logoOutline, 0.4, {Transparency = value and 0.05 or 0.32})
-            tween(logoAmbient, 0.4, {BackgroundTransparency = value and 0.76 or 0.89})
+            tween(logoOutline, 0.25, {Transparency = value and 0.48 or 0.7})
         end
         connect(brandMain.MouseEnter, function() brandHover(true) end)
         connect(brandMain.MouseLeave, function() brandHover(false) end)
         local function icon(parent, name, first, last)
-            local holder = frame(parent, name, 10, 10, 28, 28, white, 0.88, 9)
-            round(holder, 8); gradient(holder, {first, last}, 40)
-            local outline = stroke(holder, white, 0.69)
+            local holder = frame(parent, name, 10, 10, 28, 28, white, 0.95, 9)
+            round(holder, 7); gradient(holder, {first, last}, 40)
+            local outline = stroke(holder, white, 0.85)
             gradient(outline, {first, last})
             return holder, outline
         end
@@ -945,12 +919,11 @@ return function()
         local wifiDot = frame(pingIcon, "NetworkDot", 12, 20, 4, 4, lavender, 0, 14)
         round(wifiDot, 100)
         wifiParts[#wifiParts + 1] = wifiDot
-        local wifiGlow = stroke(wifiDot, lavender, 0.75, 1.5)
         local pingValue = label(pingPanel.Main, "—", 41, 0, 39, 48, 17, RGB(248, 246, 255), true)
         local pingUnit = label(pingPanel.Main, "MS", 79, 1, 24, 48, 11, muted)
         for _, item in ipairs({{fpsPanel, fpsOutline, fpsUnit, pink}, {pingPanel, pingOutline, pingUnit, lavender}}) do
             local function hover(value)
-                tween(item[2], 0.35, {Transparency = value and 0.25 or 0.69})
+                tween(item[2], 0.25, {Transparency = value and 0.65 or 0.85})
                 tween(item[3], 0.35, {TextColor3 = value and item[4] or muted})
             end
             connect(item[1].Main.MouseEnter, function() hover(true) end)
@@ -958,10 +931,11 @@ return function()
         end
         local function reflow()
             local viewport = ui.Root.AbsoluteSize
-            local targetScale = math.min(1, math.max(0.01, (viewport.X - 30) / 452))
+            local targetScale = math.min(1, math.max(0.01, (viewport.X - 36) / 452))
             scale.Scale = targetScale
-            root.Position = UDim2.fromOffset(math.min(26, math.max(0, viewport.X - 452 * targetScale - 6)),
-                math.min(26, math.max(0, viewport.Y - 48 * targetScale - 6)))
+            -- Fixed top-right placement, with an 18 px margin at normal viewport sizes.
+            root.Position = UDim2.fromOffset(math.max(0, viewport.X - 452 * targetScale - 18),
+                math.min(18, math.max(0, viewport.Y - 48 * targetScale - 6)))
         end
         local mark = {}
         function mark:IsPointerOver()
@@ -980,15 +954,14 @@ return function()
             if not success or type(value) ~= "number" or value ~= value or math.abs(value) == math.huge then pingValue.Text = "—"; return end
             local ping = math.max(0, math.floor(value * 1000 + 0.5))
             pingValue.Text, pingValue.TextSize = tostring(ping), ping >= 1000 and 14 or 17
-            local color = ping <= 60 and RGB(130, 237, 196) or ping <= 110 and RGB(193, 160, 255)
-                or ping <= 180 and RGB(255, 205, 128) or RGB(255, 116, 151)
+            local color = ping <= 60 and RGB(144, 183, 163) or ping <= 110 and lavender
+                or ping <= 180 and RGB(202, 177, 133) or RGB(202, 139, 151)
             if lastPingColor ~= color then
                 lastPingColor = color
                 for _, part in ipairs(wifiParts) do tween(part, 0.55, {BackgroundColor3 = color}) end
-                tween(wifiGlow, 0.55, {Color = color})
             end
         end
-        local elapsed, frames, pingTimer, time, animationTimer, shineTimer = 0, 0, 0, 0, 0, 3.2
+        local elapsed, frames, pingTimer = 0, 0, 0
         connect(game:GetService("RunService").RenderStepped, function(dt)
             elapsed, frames, pingTimer = elapsed + dt, frames + 1, pingTimer + dt
             if elapsed >= 0.5 then
@@ -1002,24 +975,6 @@ return function()
                 elapsed, frames = 0, 0
             end
             if pingTimer >= 1 then pingTimer = 0; updatePing() end
-            time, animationTimer, shineTimer = time + dt, animationTimer + dt, shineTimer + dt
-            if animationTimer >= 1 / 60 then
-                animationTimer = 0
-                for index, data in ipairs(panels) do
-                    local phase = (index - 1) * 1.45
-                    data.Border.Rotation = (time * 15 + phase * 42) % 360
-                    data.Top.Offset = Vector2.new(math.sin(time * 0.75 + phase) * 0.23, 0)
-                    data.Bottom.Offset = Vector2.new(math.sin(time * 0.9 + phase) * 0.28, 0)
-                end
-                brandGradient.Offset = Vector2.new(math.sin(time * 1.05) * 0.22, 0)
-                logoGradient.Rotation = 45 + math.sin(time * 0.7) * 17
-                badgeStroke.Transparency = 0.52 + math.sin(time * 1.4) * 0.08
-                wifiGlow.Transparency = 0.74 + math.sin(time * 2.6) * 0.14
-            end
-            if shineTimer >= 5.5 then
-                shineTimer, shineGradient.Offset = 0, Vector2.new(-1.5, 0)
-                tween(shineGradient, 1.4, {Offset = Vector2.new(1.5, 0)})
-            end
         end)
         self.Watermark = mark
         reflow(); updatePing()
@@ -1028,4 +983,4 @@ return function()
     -- Keep the framework's error reporting visible for UI callback failures.
     window.Debug = true
     return ui
-end, "2026.12.20.1-midnight-rose"
+end, "2026.12.20.2-midnight-rose"
